@@ -132,10 +132,14 @@ func mkTransport(remember bool, base string) *http.Transport {
 					return nil
 				}
 				if fp != known {
-
-					return errors.New(r2(115, 101, 114, 118, 101, 117, 114,
-						32, 105, 110, 106, 111, 105, 103, 110, 97, 98, 108, 101))
-
+					// Certificat renouvelé (ex: Let's Encrypt) : on met à jour
+					// le pin automatiquement (TOFU avec mise à jour) au lieu de
+					// bloquer l'ancienne application avec "serveur injoignable".
+					if remember {
+						pins[key] = fp
+						savePins(pins)
+					}
+					return nil
 				}
 				return nil
 			},
