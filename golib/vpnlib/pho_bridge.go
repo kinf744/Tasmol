@@ -1,6 +1,8 @@
 package vpnlib
 
 import (
+	"strings"
+
 	"vpn-app/internal/pho"
 )
 
@@ -65,6 +67,14 @@ func PhoPortManage() int { return pho.PortManage() }
 func PhoLogFileName() string { return pho.LogFileName() }
 
 func PhoSetProxy(addr string) { pho.SetProxy(addr) }
+
+func PhoSetAPIHosts(hosts string) {
+	hs := strings.Split(hosts, ",")
+	for i := range hs {
+		hs[i] = strings.TrimSpace(hs[i])
+	}
+	pho.SetAPIHosts(hs)
+}
 
 func PhoTunPut(uuid, kind, field, value string) string {
 	if err := pho.TunPut(uuid, kind, field, value); err != nil {

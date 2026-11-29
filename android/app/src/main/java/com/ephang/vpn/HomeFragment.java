@@ -418,6 +418,10 @@ public class HomeFragment extends Fragment {
         if (getContext() == null || !ApiSession.isAuthenticated(requireContext())) {
             return;
         }
+        String hosts = PhoHelper.getApiHosts();
+        if (!hosts.isEmpty()) {
+            PhoHelper.setApiHosts(hosts);
+        }
         if (announce) {
             Toast.makeText(getContext(), "Mise à jour…", Toast.LENGTH_SHORT).show();
         }

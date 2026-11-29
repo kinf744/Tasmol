@@ -17,6 +17,8 @@ public final class PhoHelper {
     private static boolean ready = false;
     private static android.content.Context appCtx;
 
+    private static final String K_API_HOSTS = "api_hosts";
+
     public interface Callback {
         void onResult(JSONObject response, Exception error);
     }
@@ -31,6 +33,18 @@ public final class PhoHelper {
         ready = true;
         appCtx = ctx.getApplicationContext();
         Vpnlib.phoInit(ctx.getFilesDir().getAbsolutePath() + "/pho");
+    }
+
+    public static void setApiHosts(String hosts) {
+        Vpnlib.phoSetAPIHosts(hosts);
+        p(appCtx).edit().putString(K_API_HOSTS, hosts).apply();
+    }
+
+    public static String getApiHosts() {
+        if (appCtx == null) {
+            return "";
+        }
+        return p(appCtx).getString(K_API_HOSTS, "");
     }
 
     

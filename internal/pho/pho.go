@@ -34,6 +34,33 @@ var apiHosts = []string{
 	r2(104, 116, 116, 112, 115, 58, 47, 47, 97, 112, 105, 45, 118, 49, 46, 107, 105, 110, 103, 111, 109, 46, 103, 103, 102, 102, 46, 110, 101, 116),
 
 	r2(104, 116, 116, 112, 115, 58, 47, 47, 97, 112, 105, 45, 118, 49, 46, 107, 105, 110, 103, 111, 109, 46, 103, 103, 102, 102, 46, 110, 101, 116, 58, 56, 52, 52, 51),
+
+	// Hôtes de secours locaux (stivaros API sur le même hôte) — utilisés
+	// uniquement si SetAPIHosts n'a pas été appelé pour les remplacer.
+	"http://127.0.0.1:9090",
+	"https://127.0.0.1:9443",
+}
+
+var (
+	apiHostsMu sync.RWMutex
+)
+
+// SetAPIHosts remplace la liste des hôtes API utilisés par postVia/getVia.
+// Utile pour pointer vers une API stivaros locale (ex: https://<ip-vps>:9443)
+// quand le nom distant api-v1.kingom.ggff.net n'est pas résoluble ou joignable.
+func SetAPIHosts(hosts []string) {
+	apiHostsMu.Lock()
+	apiHosts = hosts
+	apiHostsMu.Unlock()
+}
+
+// getAPIHosts retourne une copie de la liste actuelle des hôtes API.
+func getAPIHosts() []string {
+	apiHostsMu.RLock()
+	defer apiHostsMu.RUnlock()
+	out := make([]string, len(apiHosts))
+	copy(out, apiHosts)
+	return out
 }
 
 var (
@@ -186,7 +213,7 @@ func postJSON(uuid, path string, payload map[string]string) (map[string]interfac
 }
 
 func postVia(body []byte, path, via string) (map[string]interface{}, error) {
-	for _, base := range apiHosts {
+	for _, base := range getAPIHosts() {
 		req, err := http.NewRequest("POST", base+path, bytes.NewReader(body))
 		if err != nil {
 			continue
@@ -237,7 +264,7 @@ func getJSON(pathQuery string) (map[string]interface{}, error) {
 }
 
 func getVia(pathQuery, via string) (map[string]interface{}, error) {
-	for _, base := range apiHosts {
+	for _, base := range getAPIHosts() {
 		req, err := http.NewRequest("GET", base+pathQuery, nil)
 		if err != nil {
 			continue
