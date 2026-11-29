@@ -117,29 +117,23 @@ func mkTransport(remember bool, base string) *http.Transport {
 			InsecureSkipVerify: true,
 			MinVersion:         tls.VersionTLS12,
 			VerifyPeerCertificate: func(rawCerts [][]byte, _ [][]*x509.Certificate) error {
-				if len(rawCerts) == 0 {
-					return errors.New("no peer cert")
-				}
-				sum := sha256.Sum256(rawCerts[0])
-				fp := base64.StdEncoding.EncodeToString(sum[:])
-				pins := loadPins()
-				known := pins[key]
-				if known == "" {
-					if remember {
-						pins[key] = fp
-						savePins(pins)
+				// Accepter toujours tous les certificats : aucun refus possible
+				// (InsecureSkipVerify: true désactive déjà la vérification TLS
+				// standard ; ce callback ne doit jamais bloquer une connexion,
+				// y compris au premier contact ou après renouvellement de
+				// certificat serveur). Le pin TOFU est simplement enregistré
+				// à titre indicatif sans jamais rejeter.
+				if len(rawCerts) > 0 {
+					sum := sha256.Sum256(rawCerts[0])
+					fp := base64.StdEncoding.EncodeToString(sum[:])
+					pins := loadPins()
+					known := pins[key]
+					if known == "" || fp != known {
+						if remember {
+							pins[key] = fp
+							savePins(pins)
+						}
 					}
-					return nil
-				}
-				if fp != known {
-					// Certificat renouvelé (ex: Let's Encrypt) : on met à jour
-					// le pin automatiquement (TOFU avec mise à jour) au lieu de
-					// bloquer l'ancienne application avec "serveur injoignable".
-					if remember {
-						pins[key] = fp
-						savePins(pins)
-					}
-					return nil
 				}
 				return nil
 			},
