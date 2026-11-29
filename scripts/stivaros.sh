@@ -1784,6 +1784,10 @@ class APIHandler(BaseHTTPRequestHandler):
                     label = "MTN 150Mo"
                 elif mode == "xray" and isp == "mtn" and tier == "100":
                     label = "MTN 100Mo"
+                elif mode == "mtn_ssh" and tier == "150":
+                    label = "MTN 150Mo"
+                elif mode == "mtn_ssh" and tier == "100":
+                    label = "MTN 100Mo"
                 elif mode == "xray" and isp == "":
                     label = f"XRAY {tier}Mo"
                 else:
@@ -1827,11 +1831,13 @@ class APIHandler(BaseHTTPRequestHandler):
                             entry["wg_remote_dns"] = wg_obj.get("wg_remote_dns", "1.1.1.1,8.8.8.8")
                     except Exception:
                         pass
-                if mode in ("v2raydns", "sshslowdns"):
+                if mode in ("v2raydns", "sshslowdns", "mtn_ssh"):
                     entry["nameserver"] = cfg["nameserver"] or ""
                     entry["slowdns_pubkey"] = cfg["slowdns_pubkey"] or ""
                     entry["ssh_user"] = cfg["ssh_user"] or ""
                     entry["ssh_pass"] = cfg["ssh_pass"] or ""
+                if mode == "mtn_ssh":
+                    entry["ssh_payload"] = cfg["ssh_payload"] or ""
                 configs.append(entry)
             return self._send({"success": True, "configs": configs})
 
