@@ -1,5 +1,7 @@
 package com.ephang.vpn;
 
+import android.content.Context;
+import android.content.SharedPreferences;
 import android.os.Handler;
 import android.os.Looper;
 
@@ -18,6 +20,10 @@ public final class PhoHelper {
     private static android.content.Context appCtx;
 
     private static final String K_API_HOSTS = "api_hosts";
+
+    private static SharedPreferences p(Context ctx) {
+        return ctx.getSharedPreferences("ephang_api_prefs", Context.MODE_PRIVATE);
+    }
 
     public interface Callback {
         void onResult(JSONObject response, Exception error);
