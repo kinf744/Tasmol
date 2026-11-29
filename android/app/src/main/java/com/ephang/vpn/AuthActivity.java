@@ -135,10 +135,6 @@ public class AuthActivity extends AppCompatActivity {
             TasVpnService.logEvent("info", "api", "[activation] succès — expire="
                     + (expires.isEmpty() ? "-" : expires));
             ApiSession.saveAuth(this, phone, code, expires);
-            String hosts = PhoHelper.getApiHosts();
-            if (!hosts.isEmpty()) {
-                PhoHelper.setApiHosts(hosts);
-            }
             statusText.setTextColor(getColor(R.color.npv_green));
             statusText.setText("Connecté à l'API"
                     + (expires.isEmpty() ? "" : " — expire: " + expires));
