@@ -1763,7 +1763,7 @@ class APIHandler(BaseHTTPRequestHandler):
                 mode_total[m] = mode_total.get(m, 0) + 1
             mode_rank = {}
             for cfg in rows:
-                mode = cfg["mode"] or "xray"
+                mode = cfg["mode"] or cfg["protocol"] or "xray"
                 isp = cfg["isp"] or ""
                 tier = cfg["tier"] or "150"
                 if mode == "zivpn":
