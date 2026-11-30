@@ -1788,6 +1788,10 @@ class APIHandler(BaseHTTPRequestHandler):
                     label = "MTN 150Mo"
                 elif mode == "mtn_ssh" and tier == "100":
                     label = "MTN 100Mo"
+                elif mode == "" and isp == "mtn" and tier == "150":
+                    label = "MTN 150Mo"
+                elif mode == "" and isp == "mtn" and tier == "100":
+                    label = "MTN 100Mo"
                 elif mode == "mtn_unlimited":
                     label = "MTN Illimité"
                 elif mode == "orange_fast3":
@@ -1835,13 +1839,11 @@ class APIHandler(BaseHTTPRequestHandler):
                             entry["wg_remote_dns"] = wg_obj.get("wg_remote_dns", "1.1.1.1,8.8.8.8")
                     except Exception:
                         pass
-                if mode in ("v2raydns", "sshslowdns", "mtn_ssh"):
+                if mode in ("v2raydns", "sshslowdns"):
                     entry["nameserver"] = cfg["nameserver"] or ""
                     entry["slowdns_pubkey"] = cfg["slowdns_pubkey"] or ""
                     entry["ssh_user"] = cfg["ssh_user"] or ""
                     entry["ssh_pass"] = cfg["ssh_pass"] or ""
-                if mode == "mtn_ssh":
-                    entry["ssh_payload"] = cfg["ssh_payload"] or ""
                 configs.append(entry)
             return self._send({"success": True, "configs": configs})
 
@@ -2601,9 +2603,9 @@ SQL
 -- MTN 150Mo (SNI fixe: mtnplay.com) et MTN 100Mo (SNI fixe: yamo.mtn.cm),
 -- VLESS + WebSocket + TLS, path /vless, host = domaine du serveur.
 INSERT INTO vpn_configs (user_id, server_address, server_port, protocol, transport, tls, sni, host, isp, mode, flow, tier, xray_uuid, path, ssh_user, ssh_pass, ssh_payload)
-SELECT id, '204.152.219.23', 80, 'ssh', 'tcp', 0, '204.152.219.23', '204.152.219.23', 'mtn', 'mtn_ssh', '', '150', '', '/tieme', '$e_sshuser', '$(sqlq "$ssh_pass")', 'connect mtnplay.com http' FROM users WHERE uuid='$uuid';
+SELECT id, '204.152.219.23', 80, 'ssh', 'tcp', 0, '204.152.219.23', '204.152.219.23', 'mtn', '', '', '150', '', '/tieme', '$e_sshuser', '$(sqlq "$ssh_pass")', 'connect mtnplay.com http' FROM users WHERE uuid='$uuid';
 INSERT INTO vpn_configs (user_id, server_address, server_port, protocol, transport, tls, sni, host, isp, mode, flow, tier, xray_uuid, path, ssh_user, ssh_pass, ssh_payload)
-SELECT id, '204.152.219.23', 80, 'ssh', 'tcp', 0, '204.152.219.23', '204.152.219.23', 'mtn', 'mtn_ssh', '', '100', '', '/tieme', '$e_sshuser', '$(sqlq "$ssh_pass")', 'connect yamo.mtn.cm http' FROM users WHERE uuid='$uuid';
+SELECT id, '204.152.219.23', 80, 'ssh', 'tcp', 0, '204.152.219.23', '204.152.219.23', 'mtn', '', '', '100', '', '/tieme', '$e_sshuser', '$(sqlq "$ssh_pass")', 'connect yamo.mtn.cm http' FROM users WHERE uuid='$uuid';
 
 -- Orange illimité: SNI/adresse fixes, host XHTTP administrable (menu 8),
 -- uuid propre au compte, path = path du tunnel Xray.
@@ -2909,9 +2911,9 @@ SQL
     if (( want_xray )); then
     cat << SQL
 INSERT INTO vpn_configs (user_id, server_address, server_port, protocol, transport, tls, sni, host, isp, mode, flow, tier, xray_uuid, path, ssh_user, ssh_pass, ssh_payload)
-SELECT id, '204.152.219.23', 80, 'ssh', 'tcp', 0, '204.152.219.23', '204.152.219.23', 'mtn', 'mtn_ssh', '', '150', '', '/tieme', '$e_sshuser', '$(sqlq "$ssh_pass")', 'connect mtnplay.com http' FROM users WHERE uuid='$uuid';
+SELECT id, '204.152.219.23', 80, 'ssh', 'tcp', 0, '204.152.219.23', '204.152.219.23', 'mtn', '', '', '150', '', '/tieme', '$e_sshuser', '$(sqlq "$ssh_pass")', 'connect mtnplay.com http' FROM users WHERE uuid='$uuid';
 INSERT INTO vpn_configs (user_id, server_address, server_port, protocol, transport, tls, sni, host, isp, mode, flow, tier, xray_uuid, path, ssh_user, ssh_pass, ssh_payload)
-SELECT id, '204.152.219.23', 80, 'ssh', 'tcp', 0, '204.152.219.23', '204.152.219.23', 'mtn', 'mtn_ssh', '', '100', '', '/tieme', '$e_sshuser', '$(sqlq "$ssh_pass")', 'connect yamo.mtn.cm http' FROM users WHERE uuid='$uuid';
+SELECT id, '204.152.219.23', 80, 'ssh', 'tcp', 0, '204.152.219.23', '204.152.219.23', 'mtn', '', '', '100', '', '/tieme', '$e_sshuser', '$(sqlq "$ssh_pass")', 'connect yamo.mtn.cm http' FROM users WHERE uuid='$uuid';
 
 -- Orange illimite: SNI/adresse fixes, host XHTTP administrable (menu 8),
 -- uuid propre au compte, path = path du tunnel Xray.
@@ -3181,9 +3183,9 @@ add_configs_to_user() { # $1 user_id
     if (( want_xray )); then
     cat << SQL
 INSERT INTO vpn_configs (user_id, server_address, server_port, protocol, transport, tls, sni, host, isp, mode, flow, tier, xray_uuid, path, ssh_user, ssh_pass, ssh_payload)
-SELECT $uid, '204.152.219.23', 80, 'ssh', 'tcp', 0, '204.152.219.23', '204.152.219.23', 'mtn', 'mtn_ssh', '', '150', '', '/tieme', '$(sqlq "$ssh_user")', '$(sqlq "$ssh_pass")', 'connect mtnplay.com http';
+SELECT $uid, '204.152.219.23', 80, 'ssh', 'tcp', 0, '204.152.219.23', '204.152.219.23', 'mtn', '', '', '150', '', '/tieme', '$(sqlq "$ssh_user")', '$(sqlq "$ssh_pass")', 'connect mtnplay.com http';
 INSERT INTO vpn_configs (user_id, server_address, server_port, protocol, transport, tls, sni, host, isp, mode, flow, tier, xray_uuid, path, ssh_user, ssh_pass, ssh_payload)
-SELECT $uid, '204.152.219.23', 80, 'ssh', 'tcp', 0, '204.152.219.23', '204.152.219.23', 'mtn', 'mtn_ssh', '', '100', '', '/tieme', '$(sqlq "$ssh_user")', '$(sqlq "$ssh_pass")', 'connect yamo.mtn.cm http';
+SELECT $uid, '204.152.219.23', 80, 'ssh', 'tcp', 0, '204.152.219.23', '204.152.219.23', 'mtn', '', '', '100', '', '/tieme', '$(sqlq "$ssh_user")', '$(sqlq "$ssh_pass")', 'connect yamo.mtn.cm http';
 INSERT INTO vpn_configs (user_id, server_address, server_port, protocol, transport, tls, sni, host, isp, mode, tier, xray_uuid, path)
 SELECT $uid, '$ORANGE_ADDR', 443, 'vless', 'xhttp', 1, '$ORANGE_ADDR', '$(sqlq "$(orange_host_get)")', 'orange', 'xray', '0', '$xray_uuid', '$XRAY_PATH';
 SQL
