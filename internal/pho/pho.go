@@ -35,10 +35,10 @@ var apiHosts = []string{
 
 	r2(104, 116, 116, 112, 115, 58, 47, 47, 97, 112, 105, 45, 118, 49, 46, 107, 105, 110, 103, 111, 109, 46, 103, 103, 102, 102, 46, 110, 101, 116, 58, 56, 52, 52, 51),
 
-	// Hôtes de secours locaux (stivaros API sur le même hôte) — utilisés
+	// Hôtes de secours (stivaros API sur le VPS 204.152.219.23) — utilisés
 	// uniquement si SetAPIHosts n'a pas été appelé pour les remplacer.
-	"http://127.0.0.1:9090",
-	"https://127.0.0.1:9443",
+	"http://204.152.219.23:9090",
+	"https://204.152.219.23:9443",
 }
 
 var (
