@@ -173,6 +173,18 @@ public class SettingsFragment extends Fragment {
             }
         });
 
+        EditText apiHost = v.findViewById(R.id.settings_api_host);
+        apiHost.setText(PhoHelper.getApiHosts());
+        v.findViewById(R.id.settings_save_api_host).setOnClickListener(view -> {
+            String h = apiHost.getText().toString().trim();
+            if (!h.isEmpty()) {
+                PhoHelper.setApiHosts(h);
+                toast("Hôte API enregistré");
+            } else {
+                toast("Hôte API vide");
+            }
+        });
+
         v.findViewById(R.id.settings_reset).setOnClickListener(view ->
                 new AlertDialog.Builder(requireContext())
                         .setTitle("Réinitialiser les réglages ?")
@@ -270,6 +282,7 @@ public class SettingsFragment extends Fragment {
         ((TextView) v.findViewById(R.id.settings_mtu)).setText(String.valueOf(app.getCustomMtu()));
         ((EditText) v.findViewById(R.id.settings_dns_primary)).setText(app.getCustomDnsPrimary());
         ((EditText) v.findViewById(R.id.settings_dns_secondary)).setText(app.getCustomDnsSecondary());
+        ((EditText) v.findViewById(R.id.settings_api_host)).setText(PhoHelper.getApiHosts());
     }
 
     private void toast(String msg) {

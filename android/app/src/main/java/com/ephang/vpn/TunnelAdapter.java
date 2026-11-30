@@ -22,8 +22,6 @@ public class TunnelAdapter extends RecyclerView.Adapter<TunnelAdapter.Holder> {
 
         void onActions(JSONObject tunnel);
 
-        void onEdit(JSONObject tunnel);
-
         void onClone(JSONObject tunnel);
 
         void onDelete(JSONObject tunnel);
@@ -108,7 +106,6 @@ public class TunnelAdapter extends RecyclerView.Adapter<TunnelAdapter.Holder> {
 
         
         boolean locked = ProfileTransfer.isLocked(t);
-        h.edit.setVisibility(locked ? View.GONE : View.VISIBLE);
         h.clone.setVisibility(locked ? View.GONE : View.VISIBLE);
         if (locked) {
             h.rr.setVisibility(View.VISIBLE);
@@ -123,7 +120,6 @@ public class TunnelAdapter extends RecyclerView.Adapter<TunnelAdapter.Holder> {
             listener.onActions(t);
             return true;
         });
-        h.edit.setOnClickListener(v -> listener.onEdit(t));
         h.clone.setOnClickListener(v -> listener.onClone(t));
         h.delete.setOnClickListener(v -> listener.onDelete(t));
     }
@@ -140,7 +136,6 @@ public class TunnelAdapter extends RecyclerView.Adapter<TunnelAdapter.Holder> {
         final TextView type;
         final TextView ping;
         final TextView rr;
-        final View edit;
         final View clone;
         final View delete;
 
@@ -152,7 +147,6 @@ public class TunnelAdapter extends RecyclerView.Adapter<TunnelAdapter.Holder> {
             type = v.findViewById(R.id.item_type);
             ping = v.findViewById(R.id.item_ping);
             rr = v.findViewById(R.id.item_rr);
-            edit = v.findViewById(R.id.item_edit);
             clone = v.findViewById(R.id.item_clone);
             delete = v.findViewById(R.id.item_delete);
         }

@@ -78,17 +78,6 @@ public class ConfigsFragment extends Fragment {
             }
 
             @Override
-            public void onEdit(JSONObject tunnel) {
-                if (ProfileTransfer.isLocked(tunnel)) {
-                    toast("Profil verrouillé : modification impossible");
-                    return;
-                }
-                Intent i = new Intent(getContext(), TunnelEditorActivity.class);
-                i.putExtra(TunnelEditorActivity.EXTRA_TUNNEL_ID, tunnel.optString("id", ""));
-                startActivity(i);
-            }
-
-            @Override
             public void onClone(JSONObject tunnel) {
                 if (ProfileTransfer.isLocked(tunnel)) {
                     toast("Profil verrouillé : clonage impossible");
@@ -128,9 +117,7 @@ public class ConfigsFragment extends Fragment {
         v.findViewById(R.id.bar_refresh).setOnClickListener(view -> reload());
         v.findViewById(R.id.bar_search).setOnClickListener(view -> showSearch());
         v.findViewById(R.id.bar_filter).setOnClickListener(view -> showFilter());
-        v.findViewById(R.id.bar_add).setOnClickListener(view -> {
-            startActivity(new Intent(getContext(), TunnelEditorActivity.class));
-        });
+        // bar_add désactivé : éditeur de tunnel supprimé
         return v;
     }
 
@@ -415,7 +402,6 @@ public class ConfigsFragment extends Fragment {
         opts.add("Ping");
         if (!locked) {
             opts.add("Clone");
-            opts.add("Edit");
         }
         opts.add("Delete");
         String[] options = opts.toArray(new String[0]);
@@ -433,16 +419,6 @@ public class ConfigsFragment extends Fragment {
                                 cloneTunnel(id, name);
                             }
                             break;
-                        case "Edit": {
-                            if (ProfileTransfer.isLocked(tunnel)) {
-                                toast("Profil verrouillé : modification impossible");
-                                break;
-                            }
-                            Intent i = new Intent(getContext(), TunnelEditorActivity.class);
-                            i.putExtra(TunnelEditorActivity.EXTRA_TUNNEL_ID, id);
-                            startActivity(i);
-                            break;
-                        }
                         case "Delete":
                             confirmDelete(id, name);
                             break;

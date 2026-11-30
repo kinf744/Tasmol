@@ -32,15 +32,6 @@
             android:typeface="monospace" />
 
         <ImageButton
-            android:id="@+id/item_edit"
-            android:layout_width="30dp"
-            android:layout_height="30dp"
-            android:background="@android:color/transparent"
-            android:contentDescription="Edit"
-            android:padding="5dp"
-            android:src="@drawable/ic_edit" />
-
-        <ImageButton
             android:id="@+id/item_clone"
             android:layout_width="30dp"
             android:layout_height="30dp"
