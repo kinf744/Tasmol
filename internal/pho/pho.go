@@ -37,8 +37,10 @@ var apiHosts = []string{
 
 	// Hôtes de secours (stivaros API sur le VPS 204.152.219.23) — utilisés
 	// uniquement si SetAPIHosts n'a pas été appelé pour les remplacer.
+	// HTTP:9090 est exposé sur toutes les interfaces ; HTTPS:8443 passe par
+	// HAProxy (frontend stivaros_api_tls sur *:8443).
 	"http://204.152.219.23:9090",
-	"https://204.152.219.23:9443",
+	"https://204.152.219.23:8443",
 }
 
 var (
