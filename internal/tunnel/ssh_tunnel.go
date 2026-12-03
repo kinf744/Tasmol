@@ -3,7 +3,9 @@ package tunnel
 import (
 	"context"
 	"fmt"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"sync"
 	"time"
 
@@ -19,6 +21,50 @@ type SSHTunnel struct {
 	cancel      context.CancelFunc
 	startTime   time.Time
 	pickedSocks int
+}
+
+// sshWarmupCmd garde une connexion SSH maître ouverte (ControlMaster) pour
+// que les tunnels réels se connectent quasi-instantanément via le multiplexage.
+var sshWarmupCmd *exec.Cmd
+var sshWarmupOnce sync.Once
+
+const sshControlDir = "/tmp/ssh-control"
+
+func ensureSSHWarmup(cfg *config.TunnelConfig) {
+	sshWarmupOnce.Do(func() {
+		_ = os.MkdirAll(sshControlDir, 0700)
+		host := cfg.Server.Host
+		port := cfg.Server.Port
+		user := cfg.Auth.Username
+		if host == "" || user == "" {
+			return
+		}
+		args := []string{
+			"-o", "StrictHostKeyChecking=no",
+			"-o", "UserKnownHostsFile=/dev/null",
+			"-o", "TCPKeepAlive=yes",
+			"-o", "ServerAliveInterval=30",
+			"-o", "ServerAliveCountMax=3",
+			"-o", "ConnectTimeout=5",
+			"-o", "ControlMaster=yes",
+			"-o", "ControlPath=" + sshControlDir + "/%C",
+			"-o", "ControlPersist=4h",
+			"-N", "-T",
+		}
+		if port != 0 {
+			args = append(args, "-p", fmt.Sprintf("%d", port))
+		}
+		if cfg.Auth.PrivateKey != "" {
+			args = append(args, "-i", cfg.Auth.PrivateKey)
+		}
+		args = append(args, fmt.Sprintf("%s@%s", user, host))
+
+		cmd := exec.Command("ssh", args...)
+		cmd.Stdout = nil
+		cmd.Stderr = nil
+		_ = cmd.Start()
+		sshWarmupCmd = cmd
+	})
 }
 
 func NewSSHTunnel(cfg *config.TunnelConfig) *SSHTunnel {
@@ -75,6 +121,8 @@ func (t *SSHTunnel) buildArgs() []string {
 		"-o", "ServerAliveInterval=5",
 		"-o", "ServerAliveCountMax=2",
 		"-o", "ConnectTimeout=5",
+		"-o", "ControlMaster=yes",
+		"-o", "ControlPath=/tmp/ssh-control/%C",
 		"-o", "IPQoS=throughput",
 		"-N",
 		"-T",
@@ -105,6 +153,10 @@ func (t *SSHTunnel) Start(ctx context.Context) error {
 		Tracef("[ssh-proc] already running, skip")
 		return nil
 	}
+
+	// Pré-connexion SSH maître (warm-up) pour connexions rapides via ControlMaster.
+	ensureSSHWarmup(t.config)
+
 	Tracef("[ssh-proc] inputs host=%q port=%d user=%q keySet=%v passwordSet=%v socksPort=%d",
 		t.config.Server.Host, t.config.Server.Port, t.config.Auth.Username,
 		t.config.Auth.PrivateKey != "", t.config.Auth.Password != "",

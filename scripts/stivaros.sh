@@ -1089,6 +1089,26 @@ EOF
     chmod 644 "$cfg"
     systemctl enable ssh 2>/dev/null || systemctl enable sshd 2>/dev/null || true
     systemctl restart ssh 2>/dev/null || systemctl restart sshd 2>/dev/null || true
+
+    # MSS clamping : éviter la fragmentation dans le tunnel SSH.
+    # MTU 1400 -> MSS 1300 (IP 20 + TCP 20). Clampe automatiquement sur rt mtu.
+    local tmp
+    tmp=$(mktemp)
+    cat > "$tmp" << 'EOF'
+table inet stivaros_mss {
+    chain output {
+        type filter hook output priority 0; policy accept;
+        tcp flags syn tcp option maxseg size set rt mtu
+    }
+}
+EOF
+    if nft -c -f "$tmp" 2>/dev/null; then
+        mkdir -p /etc/nftables
+        cp "$tmp" /etc/nftables/stivaros-mss.nft
+        nft -f /etc/nftables/stivaros-mss.nft 2>/dev/null || true
+    fi
+    rm -f "$tmp"
+
     tunnel_active ssh && msg "OpenSSH actif (port 22)" || { error "sshd ne démarre pas"; return 1; }
     pause
 }
