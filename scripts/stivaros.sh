@@ -2161,7 +2161,7 @@ orange_fast3_config_set() {
     mkdir -p "$INSTALL_DIR"
     echo "$addr" > "$ORANGE_FAST3_HOST_FILE"; chmod 600 "$ORANGE_FAST3_HOST_FILE"
     [[ -f "$DB_PATH" ]] && \
-        sql "UPDATE vpn_configs SET server_address='$(sqlq "$addr")' WHERE isp='orange_fast3' AND mode='orange_fast3';"
+        sql "UPDATE vpn_configs SET server_address='$(sqlq "$addr")', host='$(sqlq "$addr")' WHERE isp='orange_fast3' AND mode='orange_fast3';"
     msg "Host Orange Fast 3 défini: $addr (remplacé partout)"
     log "orange_fast3 addr -> $addr"
 }
