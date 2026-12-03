@@ -879,7 +879,7 @@ func (c *Controller) followLoop() {
 	defer c.wg.Done()
 	// Ticker à 2s (au lieu de 5s) pour détecter plus rapidement la mort d'un
 	// tunnel quand le réseau est instable.
-	ticker := time.NewTicker(2 * time.Second)
+	ticker := time.NewTicker(1 * time.Second)
 	defer ticker.Stop()
 	for {
 		select {

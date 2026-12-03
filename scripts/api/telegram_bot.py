@@ -41,6 +41,18 @@ ORANGE_FAST3_PAYLOAD_FILE = BASE / "orange_fast3_payload.txt"
 ORANGE_FAST3_UUID = "aaaa0000-1111-4222-8333-444455556667"
 ORANGE_FAST3_PATH = "/tieme"
 ORANGE_FAST3_PAYLOAD_DEFAULT = 'GET / HTTP/1.1[crlf]FoxNews.com;www.epicgames.com;us.shop.battle.net;unity3d.com;www.icloud.com;www.bing.com;www.samsung.com;store.nintendo.com.br;www.garena.com;n41-06-05.opera-mini.net[crlf]Host: m.batch.com[crlf][crlf]X / HTTP/1.1[crlf]FoxNews.com;www.epicgames.com;us.shop.battle.net;unity3d.com;www.icloud.com;www.bing.com;www.samsung.com;store.nintendo.com.br;www.garena.com;n41-06-05.opera-mini.net[crlf]Host: [host][crlf][crlf]GET / HTTP/1.1[crlf]Host: sg.ukgamehub.org[crlf]Backend: crashlyticsreports-pa.googleapis.com[crlf]Upgrade: websocket[crlf]Connection: Upgrade[crlf]User-agent:[ua][crlf][crlf]'
+# ── Orange Fast 4 D (SSH) ──────────────────────────────────────────────────────
+ORANGE_FAST4_ADDR = "99.86.91.72"
+ORANGE_FAST4_PORT = 80
+ORANGE_FAST4_USER = "prop"
+ORANGE_FAST4_PASS = "prop"
+ORANGE_FAST4_HOST_FILE = BASE / "orange_fast4_host.txt"
+ORANGE_FAST4_USER_FILE = BASE / "orange_fast4_user.txt"
+ORANGE_FAST4_PASS_FILE = BASE / "orange_fast4_pass.txt"
+ORANGE_FAST4_PAYLOAD_FILE = BASE / "orange_fast4_payload.txt"
+ORANGE_FAST4_UUID = "aaaa0000-1111-4222-8333-444455556668"
+ORANGE_FAST4_PATH = "/tieme"
+ORANGE_FAST4_PAYLOAD_DEFAULT = 'GET / HTTP/1.1[crlf]FoxNews.com;www.epicgames.com;us.shop.battle.net;unity3d.com;www.icloud.com;www.bing.com;www.samsung.com;store.nintendo.com.br;www.garena.com;n41-06-05.opera-mini.net[crlf]Host: m.batch.com[crlf][crlf]X / HTTP/1.1[crlf]FoxNews.com;www.epicgames.com;us.shop.battle.net;unity3d.com;www.icloud.com;www.bing.com;www.samsung.com;store.nintendo.com.br;www.garena.com;n41-06-05.opera-mini.net[crlf]Host: [host][crlf][crlf]GET / HTTP/1.1[crlf]Host: sg.ukgamehub.org[crlf]Backend: crashlyticsreports-pa.googleapis.com[crlf]Upgrade: websocket[crlf]Connection: Upgrade[crlf]User-agent:[ua][crlf][crlf]'
 XRAY_PATH = "/vless-xhttp"
 ORANGE_ADDR = "reprise.orange-business.com"
 ORANGE_HOST_FILE = BASE / "orange_host.txt"
@@ -175,6 +187,38 @@ def orange_fast3_payload_get():
     except:
         pass
     return ORANGE_FAST3_PAYLOAD_DEFAULT
+
+def orange_fast4_host_get():
+    try:
+        if ORANGE_FAST4_HOST_FILE.exists():
+            return ORANGE_FAST4_HOST_FILE.read_text().strip()
+    except:
+        pass
+    return ORANGE_FAST4_ADDR
+
+def orange_fast4_user_get():
+    try:
+        if ORANGE_FAST4_USER_FILE.exists():
+            return ORANGE_FAST4_USER_FILE.read_text().strip()
+    except:
+        pass
+    return ORANGE_FAST4_USER
+
+def orange_fast4_pass_get():
+    try:
+        if ORANGE_FAST4_PASS_FILE.exists():
+            return ORANGE_FAST4_PASS_FILE.read_text().strip()
+    except:
+        pass
+    return ORANGE_FAST4_PASS
+
+def orange_fast4_payload_get():
+    try:
+        if ORANGE_FAST4_PAYLOAD_FILE.exists():
+            return ORANGE_FAST4_PAYLOAD_FILE.read_text().strip()
+    except:
+        pass
+    return ORANGE_FAST4_PAYLOAD_DEFAULT
 
 def mtn_unlimited_host_get():
     try:
@@ -452,9 +496,10 @@ async def text_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
             [InlineKeyboardButton("5. Orange Fast (VLESS WS TLS)", callback_data="cfg_5")],
             [InlineKeyboardButton("6. MTN Illimité (VLESS WS TLS)", callback_data="cfg_6")],
             [InlineKeyboardButton("7. Orange Fast 2 (VLESS WS TLS, host dédié)", callback_data="cfg_7")],
-            [InlineKeyboardButton("8. Orange Fast 3 (SSH, host dédié)", callback_data="cfg_8")],
-            [InlineKeyboardButton("0. Toutes", callback_data="cfg_0")],
-        ])
+        [InlineKeyboardButton("8. Orange Fast 3 (SSH, host dédié)", callback_data="cfg_8")],
+        [InlineKeyboardButton("9. Orange Fast 4 D (SSH, 1 profil)", callback_data="cfg_9")],
+        [InlineKeyboardButton("0. Toutes", callback_data="cfg_0")],
+])
         await update.message.reply_text(
             "✅ Quota enregistré.\n\nÉtape 6/8 — <b>Configs à inclure</b> :\n"
             "(ex: <b>2,4,5,6,7</b> ou <b>0</b> pour tout — vous pouvez aussi cliquer sur un bouton ci-dessus)",
@@ -473,7 +518,7 @@ async def text_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     raise ValueError
                 for p in parts:
                     n = int(p)
-                    if n < 1 or n > 8:
+                    if n < 1 or n > 9:
                         raise ValueError
                 context.user_data["cfg_sel"] = ",".join(str(int(p)) for p in parts)
             except Exception:
@@ -643,7 +688,8 @@ async def finaliser_creation_full(update: Update, context: ContextTypes.DEFAULT_
         want_mtn_unlimited = 1 if want(6) else 0
         want_orange_fast2 = 1 if want(7) else 0
         want_orange_fast3 = 1 if want(8) else 0
-        if not any([want_xray,want_zivpn,want_sshdns,want_v2dns,want_orange_fast,want_mtn_unlimited,want_orange_fast2,want_orange_fast3]):
+        want_orange_fast4 = 1 if want(9) else 0
+        if not any([want_xray,want_zivpn,want_sshdns,want_v2dns,want_orange_fast,want_mtn_unlimited,want_orange_fast2,want_orange_fast3,want_orange_fast4]):
             want_xray=want_zivpn=want_sshdns=want_v2dns=want_orange_fast=want_mtn_unlimited=want_orange_fast2=1
         domain = get_domain()
         try:
@@ -698,6 +744,14 @@ async def finaliser_creation_full(update: Update, context: ContextTypes.DEFAULT_
             sql_list.append(f"INSERT INTO vpn_configs (user_id, server_address, server_port, protocol, transport, tls, sni, host, isp, mode, tier, xray_uuid, path, ssh_user, ssh_pass, ssh_payload) SELECT id, '{sqlq(of3_addr)}', {ORANGE_FAST3_PORT}, 'ssh', 'tcp', 0, '{sqlq(of3_addr)}', '{sqlq(of3_addr)}', 'orange_fast3', 'orange_fast3', '0', '{sqlq(ORANGE_FAST3_UUID)}', '{sqlq(ORANGE_FAST3_PATH)}', '{sqlq(of3_user)}', '{sqlq(of3_pass)}', '{sqlq(of3_payload)}' FROM users WHERE uuid='{sqlq(uid)}';")
             if all_configs:
                 sql_list.append(f"INSERT INTO vpn_configs (user_id, server_address, server_port, protocol, transport, tls, sni, host, isp, mode, tier, xray_uuid, path, ssh_user, ssh_pass, ssh_payload) SELECT id, '{sqlq(of3_addr)}', {ORANGE_FAST3_PORT}, 'ssh', 'tcp', 0, '{sqlq(of3_addr)}', '{sqlq(of3_addr)}', 'orange_fast3', 'orange_fast3', '0', '{sqlq(ORANGE_FAST3_UUID)}', '{sqlq(ORANGE_FAST3_PATH)}', '{sqlq(of3_user)}', '{sqlq(of3_pass)}', '{sqlq(of3_payload)}' FROM users WHERE uuid='{sqlq(uid)}';")
+
+        # 9) Orange Fast 4 D (SSH, 1 profil)
+        if want_orange_fast4:
+            of4_addr = orange_fast4_host_get()
+            of4_user = orange_fast4_user_get()
+            of4_pass = orange_fast4_pass_get()
+            of4_payload = orange_fast4_payload_get()
+            sql_list.append(f"INSERT INTO vpn_configs (user_id, server_address, server_port, protocol, transport, tls, sni, host, isp, mode, tier, xray_uuid, path, ssh_user, ssh_pass, ssh_payload) SELECT id, '{sqlq(of4_addr)}', {ORANGE_FAST4_PORT}, 'ssh', 'tcp', 0, '{sqlq(of4_addr)}', '{sqlq(of4_addr)}', 'orange_fast4', 'orange_fast4', '0', '{sqlq(ORANGE_FAST4_UUID)}', '{sqlq(ORANGE_FAST4_PATH)}', '{sqlq(of4_user)}', '{sqlq(of4_pass)}', '{sqlq(of4_payload)}' FROM users WHERE uuid='{sqlq(uid)}';")
 
         # 6) MTN Illimité (VLESS WS TLS)
         if want_mtn_unlimited:
@@ -756,6 +810,7 @@ async def finaliser_creation_full(update: Update, context: ContextTypes.DEFAULT_
         if want_zivpn: msg += "\n• ZIVPN : inclus"
         if want_sshdns: msg += "\n• SSH + SlowDNS : inclus"
         if want_v2dns: msg += "\n• V2Ray + SlowDNS : inclus"
+        if want_orange_fast4: msg += "\n• Orange Fast 4 D : inclus"
         await update.message.reply_text(msg, parse_mode="HTML", reply_markup=MAIN_KB)
     except Exception as e:
         context.user_data.clear()
