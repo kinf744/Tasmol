@@ -672,7 +672,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:hint="https://<IP_VPS>:9443"
+                android:hint="https://&lt;IP_VPS&gt;:9443"
                 android:inputType="textUri"
                 android:textColor="@color/npv_text"
                 android:textColorHint="@color/npv_dim"
