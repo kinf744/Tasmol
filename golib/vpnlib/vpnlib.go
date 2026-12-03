@@ -857,7 +857,7 @@ func (c *Controller) throttledRestartLocked(t tunnel.Tunnel) bool {
 	// Délai réduit (15s au lieu de 60s) pour le cas mono-tunnel : quand le
 	// réseau dérange, il faut redémarrer le tunnel plus vite plutôt que
 	// d'attendre une minute entière.
-	if last, tried := c.rrLastTry[t.ID()]; tried && time.Since(last) < 15*time.Second {
+	if last, tried := c.rrLastTry[t.ID()]; tried && time.Since(last) < 10*time.Second {
 		return false
 	}
 	c.rrLastTry[t.ID()] = time.Now()

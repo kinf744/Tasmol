@@ -75,7 +75,7 @@ func (m *Manager) defaultConfig() *Config {
 		Tunnels: []TunnelConfig{},
 		Network: NetworkConfig{
 			Interface:  "tun0",
-			MTU:        1500,
+			MTU:        1400,
 			DNS:        []string{"1.1.1.1", "8.8.8.8"},
 			ExcludeIPs: []string{"127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"},
 		},
@@ -93,7 +93,7 @@ func (m *Manager) defaultConfig() *Config {
 			ListenAddr: "127.0.0.1:7300",
 			MaxClients: 100,
 			Timeout:    30,
-			MTU:        1500,
+			MTU:        1400,
 			LogLevel:   "info",
 		},
 	}
@@ -107,7 +107,7 @@ func (m *Manager) setDefaults() {
 		m.config.App.WebHost = "0.0.0.0"
 	}
 	if m.config.Network.MTU == 0 {
-		m.config.Network.MTU = 1500
+		m.config.Network.MTU = 1400
 	}
 	if m.config.UDPGW.ListenAddr == "" {
 		m.config.UDPGW.ListenAddr = "127.0.0.1:7300"
