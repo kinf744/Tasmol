@@ -1083,8 +1083,8 @@ PermitRootLogin prohibit-password
 MaxAuthTries 6
 LoginGraceTime 30
 TCPKeepAlive yes
-ClientAliveInterval 60
-ClientAliveCountMax 3
+ClientAliveInterval 15
+ClientAliveCountMax 2
 EOF
     chmod 644 "$cfg"
     systemctl enable ssh 2>/dev/null || systemctl enable sshd 2>/dev/null || true
