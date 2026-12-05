@@ -16,6 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      packages: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -25,7 +26,7 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Generate Dockerfile and entrypoint.sh
+      - name: Generate Dockerfile and .dockerignore
         run: python3 build_kighmu.py
 
       - name: Set up Docker Buildx

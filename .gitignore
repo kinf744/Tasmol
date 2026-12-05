@@ -27,4 +27,4 @@ __pycache__/
 
 # Build artifacts générés par build_kighmu.py (CI uniquement, jamais commit)
 Dockerfile
-entrypoint.sh
+.dockerignore
