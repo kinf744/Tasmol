@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -201,20 +200,6 @@ func (t *XrayTunnel) Start(ctx context.Context) error {
 	if t.config.Server.Host == "" && !hasJSON {
 		Errorf("xray", "server host empty")
 		return fmt.Errorf("xray server host is required (server.host)")
-	}
-
-	// Pré-probe adaptatif (style Dark Tunnel): tester le serveur avant de lancer Xray.
-	// Codes 200/301/403/101 -> accepter ; 500/502/503/504/302 -> retry ; autre -> abort.
-	if probeEnabled(t.config) {
-		probeCfg := DefaultProbeConfig()
-		addr := net.JoinHostPort(t.config.Server.Host, fmt.Sprintf("%d", t.config.Server.Port))
-		if _, err := DialHTTPProbe("tcp", addr, probeCfg); err != nil {
-			Errorf("xray", "probe failed for %s: %v", addr, err)
-			t.status = StatusError
-			t.setError(fmt.Sprintf("xray probe rejected: %v", err))
-			return fmt.Errorf("xray: server probe rejected: %w", err)
-		}
-		Infof("xray", "probe accepted for %s", addr)
 	}
 
 	t.status = StatusStarting
