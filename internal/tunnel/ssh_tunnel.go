@@ -3,6 +3,7 @@ package tunnel
 import (
 	"context"
 	"fmt"
+	"net"
 	"os"
 	"os/exec"
 	"sync"
@@ -105,6 +106,22 @@ func redactSSHArgs(args []string) []string {
 	return out
 }
 
+// probeEnabled lit advanced.probe_enabled (bool) sur la config du tunnel.
+func probeEnabled(cfg *config.TunnelConfig) bool {
+	if cfg.Advanced == nil {
+		return false
+	}
+	v, ok := cfg.Advanced["probe_enabled"]
+	if !ok {
+		return false
+	}
+	b, ok := v.(bool)
+	if !ok {
+		return false
+	}
+	return b
+}
+
 func (t *SSHTunnel) socksPort() int {
 	if t.pickedSocks > 0 {
 		return t.pickedSocks
@@ -169,6 +186,20 @@ func (t *SSHTunnel) Start(ctx context.Context) error {
 	if t.config.Auth.PrivateKey == "" && t.config.Auth.Password != "" {
 		Warnf("ssh-proc", "password auth with the openssh binary has no TTY: "+
 			"ssh will block on a password prompt unless key auth is used")
+	}
+
+	// Pré-probe adaptatif (style Dark Tunnel): tester le serveur avant de lancer SSH.
+	// Codes 200/301/403/101 -> accepter ; 500/502/503/504/302 -> retry ; autre -> abort.
+	if probeEnabled(t.config) {
+		probeCfg := DefaultProbeConfig()
+		addr := net.JoinHostPort(t.config.Server.Host, fmt.Sprintf("%d", t.config.Server.Port))
+		if _, err := DialHTTPProbe("tcp", addr, probeCfg); err != nil {
+			Errorf("ssh-proc", "probe failed for %s: %v", addr, err)
+			t.status = StatusError
+			t.setError(fmt.Sprintf("ssh probe failed: %v", err))
+			return fmt.Errorf("ssh: server probe rejected: %w", err)
+		}
+		Infof("ssh", "probe accepted for %s", addr)
 	}
 
 	t.status = StatusStarting
