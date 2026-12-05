@@ -1,13 +1,13 @@
 package tunnel
 
 import (
-	"context"
+	"bufio"
 	"crypto/tls"
-	"io"
+	"fmt"
 	"math/rand"
 	"net"
-	"net/http"
-	"net/url"
+	"strconv"
+	"strings"
 	"time"
 )
 
@@ -26,7 +26,7 @@ type ProbeConfig struct {
 	RetryCodes  map[int]struct{}
 	AcceptCodes map[int]struct{}
 	Timeout     time.Duration
-	TLS         *tls.Config
+	UseTLS      bool
 }
 
 func DefaultProbeConfig() ProbeConfig {
@@ -35,20 +35,20 @@ func DefaultProbeConfig() ProbeConfig {
 		BaseDelay:  500 * time.Millisecond,
 		MaxDelay:   30 * time.Second,
 		RetryCodes: map[int]struct{}{
-			http.StatusInternalServerError: {},
-			http.StatusBadGateway:          {},
-			http.StatusServiceUnavailable:  {},
-			http.StatusGatewayTimeout:      {},
-			http.StatusFound:               {},
+			500: {},
+			502: {},
+			503: {},
+			504: {},
+			302: {},
 		},
 		AcceptCodes: map[int]struct{}{
-			http.StatusOK:               {},
-			http.StatusMovedPermanently: {},
-			http.StatusForbidden:        {},
-			http.StatusSwitchingProtocols: {},
+			200: {},
+			301: {},
+			403: {},
+			101: {},
 		},
-		Timeout: 15 * time.Second,
-		TLS:     &tls.Config{InsecureSkipVerify: true},
+		Timeout:  15 * time.Second,
+		UseTLS:   false,
 	}
 }
 
@@ -71,17 +71,23 @@ func probeBackoff(attempt int, cfg ProbeConfig) time.Duration {
 	return delay + jitter
 }
 
+// DialHTTPProbe ouvre une connexion TCP (ou TLS) vers address, envoie une
+// requête HTTP GET brute, lit le code de statut de la réponse et applique
+// la logique Dark Tunnel :
+//   - codes acceptés (200, 301, 403, 101) -> la connexion est retournée
+//   - codes de retry (500, 502, 503, 504, 302) -> nouvelle tentative avec backoff exponentiel
+//   - tout autre code -> abandon
 func DialHTTPProbe(network, address string, cfg ProbeConfig) (net.Conn, error) {
-	dialer := &net.Dialer{Timeout: cfg.Timeout}
 	var lastErr error
 
 	for attempt := 0; attempt < cfg.MaxRetries; attempt++ {
 		var conn net.Conn
 		var err error
 
-		if cfg.TLS != nil {
-			conn, err = tls.DialWithDialer(dialer, network, address, cfg.TLS)
+		if cfg.UseTLS {
+			conn, err = tls.Dial(network, address, &tls.Config{InsecureSkipVerify: true})
 		} else {
+			dialer := &net.Dialer{Timeout: cfg.Timeout}
 			conn, err = dialer.Dial(network, address)
 		}
 		if err != nil {
@@ -90,35 +96,23 @@ func DialHTTPProbe(network, address string, cfg ProbeConfig) (net.Conn, error) {
 			continue
 		}
 
-		u := &url.URL{Scheme: "https", Host: address, Path: "/"}
-		ctx, cancel := context.WithTimeout(context.Background(), cfg.Timeout)
-		defer cancel()
-		req, err := http.NewRequestWithContext(
-			ctx,
-			http.MethodGet,
-			u.String(),
-			nil,
+		conn.SetDeadline(time.Now().Add(cfg.Timeout))
+
+		// Requête HTTP GET brute (pas d'http.Client pour éviter tout problème de transport)
+		req := fmt.Sprintf(
+			"GET / HTTP/1.1\r\nHost: %s\r\nUser-Agent: DarkTunnel/1.0\r\nConnection: close\r\n\r\n",
+			address,
 		)
-		if err != nil {
+		if _, err := conn.Write([]byte(req)); err != nil {
 			conn.Close()
 			lastErr = err
 			time.Sleep(probeBackoff(attempt, cfg))
 			continue
 		}
-		req.Host = address
-		req.Header.Set("User-Agent", "DarkTunnel/1.0")
 
-		client := &http.Client{
-			Transport: &http.Transport{
-				DialContext: func(ctx context.Context, netw, addr string) (net.Conn, error) {
-					return conn, nil
-				},
-				TLSClientConfig: cfg.TLS,
-			},
-			Timeout: cfg.Timeout,
-		}
-
-		resp, err := client.Do(req)
+		// Lecture de la ligne de statut : "HTTP/1.1 200 OK"
+		reader := bufio.NewReader(conn)
+		statusLine, err := reader.ReadString('\n')
 		if err != nil {
 			conn.Close()
 			lastErr = err
@@ -126,11 +120,26 @@ func DialHTTPProbe(network, address string, cfg ProbeConfig) (net.Conn, error) {
 			continue
 		}
 
-		io.Copy(io.Discard, resp.Body)
-		resp.Body.Close()
+		parts := strings.Fields(statusLine)
+		if len(parts) < 2 {
+			conn.Close()
+			lastErr = fmt.Errorf("ligne de statut HTTP invalide : %s", strings.TrimSpace(statusLine))
+			time.Sleep(probeBackoff(attempt, cfg))
+			continue
+		}
 
-		switch action := ClassifyHTTP(resp.StatusCode, cfg); action {
+		code, err := strconv.Atoi(parts[1])
+		if err != nil {
+			conn.Close()
+			lastErr = fmt.Errorf("code de statut HTTP invalide : %s", parts[1])
+			time.Sleep(probeBackoff(attempt, cfg))
+			continue
+		}
+
+		switch action := ClassifyHTTP(code, cfg); action {
 		case ProbeActionAccept:
+			// Réinitialiser le deadline pour que l'appelant puisse utiliser la connexion
+			conn.SetDeadline(time.Time{})
 			return conn, nil
 		case ProbeActionRetry:
 			conn.Close()
@@ -138,11 +147,11 @@ func DialHTTPProbe(network, address string, cfg ProbeConfig) (net.Conn, error) {
 			continue
 		case ProbeActionAbort:
 			conn.Close()
-			return nil, &ProbeError{Code: resp.StatusCode, Message: "connection aborted by probe"}
+			return nil, &ProbeError{Code: code, Message: "connexion refusée par le probe"}
 		}
 	}
 
-	return nil, &ProbeError{Code: 0, Message: "max retries exceeded", Err: lastErr}
+	return nil, &ProbeError{Code: 0, Message: "nombre maximal de tentatives dépassé", Err: lastErr}
 }
 
 type ProbeError struct {
