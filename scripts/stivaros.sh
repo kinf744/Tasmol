@@ -1083,32 +1083,12 @@ PermitRootLogin prohibit-password
 MaxAuthTries 6
 LoginGraceTime 30
 TCPKeepAlive yes
-ClientAliveInterval 15
-ClientAliveCountMax 2
+ClientAliveInterval 60
+ClientAliveCountMax 3
 EOF
     chmod 644 "$cfg"
     systemctl enable ssh 2>/dev/null || systemctl enable sshd 2>/dev/null || true
     systemctl restart ssh 2>/dev/null || systemctl restart sshd 2>/dev/null || true
-
-    # MSS clamping : éviter la fragmentation dans le tunnel SSH.
-    # MTU 1400 -> MSS 1300 (IP 20 + TCP 20). Clampe automatiquement sur rt mtu.
-    local tmp
-    tmp=$(mktemp)
-    cat > "$tmp" << 'EOF'
-table inet stivaros_mss {
-    chain output {
-        type filter hook output priority 0; policy accept;
-        tcp flags syn tcp option maxseg size set rt mtu
-    }
-}
-EOF
-    if nft -c -f "$tmp" 2>/dev/null; then
-        mkdir -p /etc/nftables
-        cp "$tmp" /etc/nftables/stivaros-mss.nft
-        nft -f /etc/nftables/stivaros-mss.nft 2>/dev/null || true
-    fi
-    rm -f "$tmp"
-
     tunnel_active ssh && msg "OpenSSH actif (port 22)" || { error "sshd ne démarre pas"; return 1; }
     pause
 }
@@ -1798,7 +1778,7 @@ class APIHandler(BaseHTTPRequestHandler):
                 mode_total[m] = mode_total.get(m, 0) + 1
             mode_rank = {}
             for cfg in rows:
-                mode = cfg["mode"] or cfg["protocol"] or "xray"
+                mode = cfg["mode"] or "xray"
                 isp = cfg["isp"] or ""
                 tier = cfg["tier"] or "150"
                 if mode == "zivpn":
@@ -1831,8 +1811,6 @@ class APIHandler(BaseHTTPRequestHandler):
                     label = "MTN Illimité"
                 elif mode == "orange_fast3":
                     label = "Orange Fast 3"
-                elif mode == "orange_fast4":
-                    label = "Orange Fast 4 D"
                 elif mode == "xray" and isp == "":
                     label = f"XRAY {tier}Mo"
                 else:
@@ -1876,12 +1854,11 @@ class APIHandler(BaseHTTPRequestHandler):
                             entry["wg_remote_dns"] = wg_obj.get("wg_remote_dns", "1.1.1.1,8.8.8.8")
                     except Exception:
                         pass
-                if mode in ("v2raydns", "sshslowdns", "orange_fast3", "orange_fast4") or cfg["protocol"] == "ssh" or cfg["isp"] == "mtn":
+                if mode in ("v2raydns", "sshslowdns"):
                     entry["nameserver"] = cfg["nameserver"] or ""
                     entry["slowdns_pubkey"] = cfg["slowdns_pubkey"] or ""
                     entry["ssh_user"] = cfg["ssh_user"] or ""
                     entry["ssh_pass"] = cfg["ssh_pass"] or ""
-                    entry["ssh_payload"] = cfg["ssh_payload"] or ""
                 configs.append(entry)
             return self._send({"success": True, "configs": configs})
 
@@ -2198,7 +2175,7 @@ orange_fast3_config_set() {
     mkdir -p "$INSTALL_DIR"
     echo "$addr" > "$ORANGE_FAST3_HOST_FILE"; chmod 600 "$ORANGE_FAST3_HOST_FILE"
     [[ -f "$DB_PATH" ]] && \
-        sql "UPDATE vpn_configs SET server_address='$(sqlq "$addr")', host='$(sqlq "$addr")' WHERE isp='orange_fast3' AND mode='orange_fast3';"
+        sql "UPDATE vpn_configs SET server_address='$(sqlq "$addr")' WHERE isp='orange_fast3' AND mode='orange_fast3';"
     msg "Host Orange Fast 3 défini: $addr (remplacé partout)"
     log "orange_fast3 addr -> $addr"
 }
@@ -2252,7 +2229,74 @@ orange_fast3_config_show() {
     echo -e "    Path                : ${CYAN}${ORANGE_FAST3_PATH}${NC}"
 }
 
-# ── Host Orange Fast 4 D (SSH + Payload personnalisé) — admin panel ─────────────────────
+# ── Génération fichier kighmu.txt détaillé pour tunnels SSH ─────────────────
+orange_fast3_kighmu() {
+    local out_dir="$1"
+    [[ -n "$out_dir" ]] || out_dir="/root/Download"
+    mkdir -p "$out_dir" 2>/dev/null || true
+    local out="$out_dir/kighmu.txt"
+    {
+        echo "=========================================="
+        echo "BORUM VPN - RAPPORT DÉTAILLÉ kighmu.txt"
+        echo "=========================================="
+        echo "Date/Heure : $(date '+%Y-%m-%d %H:%M:%S')"
+        echo
+        echo "TUNNEL SSH - Orange Fast 3"
+        echo "--------------------------"
+        echo "  Type       : ssh (tcp)"
+        echo "  Adresse    : ${ORANGE_FAST3_ADDR}"
+        echo "  Port       : ${ORANGE_FAST3_PORT}"
+        echo "  Utilisateur: $(orange_fast3_user_get)"
+        echo "  Mot de passe: $(orange_fast3_pass_get)"
+        echo "  Path       : ${ORANGE_FAST3_PATH}"
+        echo "  Payload    : $(orange_fast3_payload_get)"
+        echo
+        echo "CONNEXION TEST"
+        echo "--------------"
+        echo "  ssh $(orange_fast3_user_get)@${ORANGE_FAST3_ADDR} -p ${ORANGE_FAST3_PORT}"
+        echo "  Payload à inclure dans la requête HTTP:"
+        echo "    $(orange_fast3_payload_get)"
+        echo
+        echo "ETAPES DE CONNEXION"
+        echo "-----------------"
+        echo "  1. Connexion TCP vers ${ORANGE_FAST3_ADDR}:${ORANGE_FAST3_PORT}"
+        echo "  2. Envoi du payload HTTP personnalisé"
+        echo "  3. Établissement du tunnel SSH"
+        echo "  4. Plan de données démarré"
+        echo
+        echo "CONSEILS DEPANNAGE"
+        echo "-----------------"
+        echo "  - Si 'ECHEC' avec 'serveur injoignable' : vérifiez la connectivité réseau"
+        echo "  - Si 'ECHEC' avec 'authentification échouée' : vérifiez user/mot de passe"
+        echo "  - Si 'ECHEC' avec 'connexion refusée' : le serveur SSH peut être down"
+        echo "  - Fichier : Download/kighmu.txt sur votre téléphone"
+        echo "=========================================="
+    } > "$out"
+    msg "Fichier kighmu.txt généré: $out"
+    log "kighmu.txt généré pour Orange Fast 3 (SSH)"
+}
+
+# ── Host MTN Illimité (VLESS WS TLS) — administrable via le panel ───────────
+mtn_unlimited_host_get() { [[ -f "$MTN_UNLIMITED_HOST_FILE" ]] && head -1 "$MTN_UNLIMITED_HOST_FILE" | tr -d '[:space:]' || true; }
+
+mtn_unlimited_host_set() {
+    local h="$1"
+    valid_domain "$h" || { error "Host invalide: $h"; return 1; }
+    mkdir -p "$INSTALL_DIR"
+    echo "$h" > "$MTN_UNLIMITED_HOST_FILE"; chmod 600 "$MTN_UNLIMITED_HOST_FILE"
+    [[ -f "$DB_PATH" ]] && \
+        sql "UPDATE vpn_configs SET host='$(sqlq "$h")' WHERE isp='mtn' AND mode='mtn_unlimited';"
+    msg "Host MTN Illimité défini: $h (remplacé partout)"
+    log "mtn_unlimited host -> $h"
+}
+
+mtn_unlimited_host_delete() {
+    rm -f "$MTN_UNLIMITED_HOST_FILE"
+    [[ -f "$DB_PATH" ]] && \
+        sql "UPDATE vpn_configs SET host='' WHERE isp='mtn' AND mode='mtn_unlimited';"
+    warn "Host MTN Illimité supprimé"
+}
+
 orange_fast4_config_get() {
     [[ -f "$ORANGE_FAST4_HOST_FILE" ]] && head -1 "$ORANGE_FAST4_HOST_FILE" | tr -d '[:space:]' || true
 }
@@ -2341,53 +2385,6 @@ orange_fast4_config_show() {
     echo -e "    Path                : ${CYAN}${ORANGE_FAST4_PATH}${NC}"
 }
 
-# ── Génération fichier kighmu.txt détaillé pour tunnels SSH ─────────────────
-orange_fast3_kighmu() {
-    local out_dir="$1"
-    [[ -n "$out_dir" ]] || out_dir="/root/Download"
-    mkdir -p "$out_dir" 2>/dev/null || true
-    local out="$out_dir/kighmu.txt"
-    {
-        echo "=========================================="
-        echo "BORUM VPN - RAPPORT DÉTAILLÉ kighmu.txt"
-        echo "=========================================="
-        echo "Date/Heure : $(date '+%Y-%m-%d %H:%M:%S')"
-        echo
-        echo "TUNNEL SSH - Orange Fast 3"
-        echo "--------------------------"
-        echo "  Type       : ssh (tcp)"
-        echo "  Adresse    : ${ORANGE_FAST3_ADDR}"
-        echo "  Port       : ${ORANGE_FAST3_PORT}"
-        echo "  Utilisateur: $(orange_fast3_user_get)"
-        echo "  Mot de passe: $(orange_fast3_pass_get)"
-        echo "  Path       : ${ORANGE_FAST3_PATH}"
-        echo "  Payload    : $(orange_fast3_payload_get)"
-        echo
-        echo "CONNEXION TEST"
-        echo "--------------"
-        echo "  ssh $(orange_fast3_user_get)@${ORANGE_FAST3_ADDR} -p ${ORANGE_FAST3_PORT}"
-        echo "  Payload à inclure dans la requête HTTP:"
-        echo "    $(orange_fast3_payload_get)"
-        echo
-        echo "ETAPES DE CONNEXION"
-        echo "-----------------"
-        echo "  1. Connexion TCP vers ${ORANGE_FAST3_ADDR}:${ORANGE_FAST3_PORT}"
-        echo "  2. Envoi du payload HTTP personnalisé"
-        echo "  3. Établissement du tunnel SSH"
-        echo "  4. Plan de données démarré"
-        echo
-        echo "CONSEILS DEPANNAGE"
-        echo "-----------------"
-        echo "  - Si 'ECHEC' avec 'serveur injoignable' : vérifiez la connectivité réseau"
-        echo "  - Si 'ECHEC' avec 'authentification échouée' : vérifiez user/mot de passe"
-        echo "  - Si 'ECHEC' avec 'connexion refusée' : le serveur SSH peut être down"
-        echo "  - Fichier : Download/kighmu.txt sur votre téléphone"
-        echo "=========================================="
-    } > "$out"
-    msg "Fichier kighmu.txt généré: $out"
-    log "kighmu.txt généré pour Orange Fast 3 (SSH)"
-}
-
 # ── Génération fichier kighmu.txt détaillé pour Orange Fast 4 D ─────────────────
 orange_fast4_kighmu() {
     local out_dir="$1"
@@ -2435,27 +2432,6 @@ orange_fast4_kighmu() {
     log "kighmu.txt généré pour Orange Fast 4 D (SSH)"
 }
 
-# ── Host MTN Illimité (VLESS WS TLS) — administrable via le panel ───────────
-mtn_unlimited_host_get() { [[ -f "$MTN_UNLIMITED_HOST_FILE" ]] && head -1 "$MTN_UNLIMITED_HOST_FILE" | tr -d '[:space:]' || true; }
-
-mtn_unlimited_host_set() {
-    local h="$1"
-    valid_domain "$h" || { error "Host invalide: $h"; return 1; }
-    mkdir -p "$INSTALL_DIR"
-    echo "$h" > "$MTN_UNLIMITED_HOST_FILE"; chmod 600 "$MTN_UNLIMITED_HOST_FILE"
-    [[ -f "$DB_PATH" ]] && \
-        sql "UPDATE vpn_configs SET host='$(sqlq "$h")' WHERE isp='mtn' AND mode='mtn_unlimited';"
-    msg "Host MTN Illimité défini: $h (remplacé partout)"
-    log "mtn_unlimited host -> $h"
-}
-
-mtn_unlimited_host_delete() {
-    rm -f "$MTN_UNLIMITED_HOST_FILE"
-    [[ -f "$DB_PATH" ]] && \
-        sql "UPDATE vpn_configs SET host='' WHERE isp='mtn' AND mode='mtn_unlimited';"
-    warn "Host MTN Illimité supprimé"
-}
-
 orange_menu() {
     banner; echo -e "${BOLD}Config Orange — host XHTTP${NC}\n"
     echo -e "  ${GOLD}Orange Illimité${NC}"
@@ -2492,6 +2468,13 @@ orange_menu() {
     cur=$(cat "$ORANGE_FAST3_USER_FILE" 2>/dev/null | tr -d '[:space:]' || true)
     echo -e "    Utilisateur         : ${CYAN}${cur:-<aucun>}${NC}"
     echo -e "    Path/Host           : ${CYAN}$ORANGE_FAST3_PATH${NC}"
+    echo -e "  ${GOLD}Orange Fast 4 D (SSH)${NC}"
+    echo -e "    Adresse             : ${CYAN}$ORANGE_FAST4_ADDR${NC}"
+    echo -e "    Port                : ${CYAN}$ORANGE_FAST4_PORT${NC}"
+    local cur4
+    cur4=$(cat "$ORANGE_FAST4_USER_FILE" 2>/dev/null | tr -d '[:space:]' || true)
+    echo -e "    Utilisateur         : ${CYAN}${cur4:-<aucun>}${NC}"
+    echo -e "    Path/Host           : ${CYAN}$ORANGE_FAST4_PATH${NC}"
     echo
     echo "  1) Orange : ajouter / remplacer le host"
     echo "  2) Orange : supprimer le host"
@@ -2744,18 +2727,17 @@ create_user() {
     echo -e "   ${CYAN}6${NC}) MTN Illimité (VLESS WS TLS)"
     echo -e "   ${CYAN}7${NC}) Orange Fast 2 (VLESS WS TLS, host dédié)"
     echo -e "   ${CYAN}8${NC}) Orange Fast 3 (SSH + Payload personnalisé)"
-    echo -e "   ${CYAN}9${NC}) Orange Fast 4 D (SSH + Payload personnalisé, 1 profil)"
     echo -e "   ${CYAN}0${NC}) Toutes"
     local cfg_sel
     read -r -p "Choix (ex: 1,3,4 ou 0 pour tout): " cfg_sel
     cfg_sel=$(printf '%s' "$cfg_sel" | tr -d ' ')
     [[ -n "$cfg_sel" ]] || cfg_sel="0"
     case "$cfg_sel" in t|T|toutes|all) cfg_sel="0" ;; esac
-    [[ "$cfg_sel" =~ ^[0-9,]+$ ]] || { error "Sélection invalide"; pause; return 1; }
+    [[ "$cfg_sel" =~ ^[0-8,]+$ ]] || { error "Sélection invalide"; pause; return 1; }
     want() {                  # want <n> -> vrai si le groupe est choisi
         [[ ",$cfg_sel," == *",0,"* || ",$cfg_sel," == *",$1,"* ]]
     }
-    local want_xray=0 want_zivpn=0 want_sshdns=0 want_v2dns=0 want_orange_fast=0 want_mtn_unlimited=0 want_orange_fast2=0 want_orange_fast3=0 want_orange_fast4=0
+    local want_xray=0 want_zivpn=0 want_sshdns=0 want_v2dns=0 want_orange_fast=0 want_mtn_unlimited=0 want_orange_fast2=0 want_orange_fast3=0
     if want 1; then want_xray=1; fi
     if want 2; then want_zivpn=1; fi
     if want 3; then want_sshdns=1; fi
@@ -2764,8 +2746,7 @@ create_user() {
     if want 6; then want_mtn_unlimited=1; fi
     if want 7; then want_orange_fast2=1; fi
     if want 8; then want_orange_fast3=1; fi
-    if want 9; then want_orange_fast4=1; fi
-    [[ $((want_xray + want_zivpn + want_sshdns + want_v2dns + want_orange_fast + want_mtn_unlimited + want_orange_fast2 + want_orange_fast3 + want_orange_fast4)) -ge 1 ]] \
+    [[ $((want_xray + want_zivpn + want_sshdns + want_v2dns + want_orange_fast + want_mtn_unlimited + want_orange_fast2 + want_orange_fast3)) -ge 1 ]] \
         || { error "Aucune config choisie"; pause; return 1; }
 
     # Les tunnels nécessaires sont détectés puis installés au besoin,
@@ -2785,8 +2766,6 @@ create_user() {
     if (( want_mtn_unlimited )); then ensure_tunnel xray || ok=0; fi
     # Orange Fast 3 utilise le tunnel SSH (pas Xray)
     if (( want_orange_fast3 )); then ensure_tunnel ssh || ok=0; fi
-    # Orange Fast 4 D utilise le tunnel SSH (pas Xray)
-    if (( want_orange_fast4 )); then ensure_tunnel ssh || ok=0; fi
     [[ $ok -eq 1 ]] || { error "Tunnels incomplets — voir ci-dessus"; pause; return 1; }
 
     local domain server_addr code xray_uuid zivpn_pass ssh_pass ns4 nv4 dnstt_pub
@@ -2874,18 +2853,6 @@ INSERT INTO vpn_configs (user_id, server_address, server_port, protocol, transpo
 SELECT id, '$(sqlq "$of3_addr")', $ORANGE_FAST3_PORT, 'ssh', 'tcp', 0, '$(sqlq "$of3_addr")', '$(sqlq "$of3_addr")', 'orange_fast3', 'orange_fast3', '0', '$ORANGE_FAST3_UUID', '$(sqlq "$of3_user")', '$(sqlq "$of3_pass")', '$ORANGE_FAST3_PATH', '$(sqlq "$of3_payload")' FROM users WHERE uuid='$uuid';
 SQL
     fi
-    if (( want_orange_fast4 )); then
-    local of4_addr of4_user of4_pass of4_payload
-    of4_addr=$(orange_fast4_config_get); [[ -n "$of4_addr" ]] || of4_addr="$ORANGE_FAST4_ADDR"
-    of4_user=$(orange_fast4_user_get); [[ -n "$of4_user" ]] || of4_user="$ORANGE_FAST4_USER"
-    of4_pass=$(orange_fast4_pass_get); [[ -n "$of4_pass" ]] || of4_pass="$ORANGE_FAST4_PASS"
-    of4_payload=$(orange_fast4_payload_get)
-    cat << SQL
--- Un seul profil Orange Fast 4 D (pas de round-robin, connexion SSH simple).
-INSERT INTO vpn_configs (user_id, server_address, server_port, protocol, transport, tls, sni, host, isp, mode, tier, xray_uuid, ssh_user, ssh_pass, path, ssh_payload)
-SELECT id, '$(sqlq "$of4_addr")', $ORANGE_FAST4_PORT, 'ssh', 'tcp', 0, '$(sqlq "$of4_addr")', '$(sqlq "$of4_addr")', 'orange_fast4', 'orange_fast4', '0', '$ORANGE_FAST4_UUID', '$(sqlq "$of4_user")', '$(sqlq "$of4_pass")', '$ORANGE_FAST4_PATH', '$(sqlq "$of4_payload")' FROM users WHERE uuid='$uuid';
-SQL
-    fi
     if (( want_zivpn )); then
     cat << SQL
 INSERT INTO vpn_configs (user_id, server_address, server_port, protocol, transport, tls, sni, host, isp, mode, tier, xray_uuid, zivpn_password, port_range)
@@ -2923,7 +2890,7 @@ SQL
     # Vérification par famille : compte les lignes réellement insérées et
     # signale toute famille incomplète (l'utilisateur voit immédiatement
     # ce qui manque dans l'app au lieu d'un spinner silencieusement vide).
-    local cnt cnt_xray=0 cnt_zivpn=0 cnt_sshdns=0 cnt_v2dns=0 cnt_orange_fast=0 cnt_orange_fast2=0 cnt_orange_fast3=0 cnt_orange_fast4=0
+    local cnt cnt_xray=0 cnt_zivpn=0 cnt_sshdns=0 cnt_v2dns=0 cnt_orange_fast=0 cnt_orange_fast2=0
     cnt() { sqlite3 -batch "$DB_PATH" "SELECT COUNT(*) FROM vpn_configs WHERE user_id=(SELECT id FROM users WHERE uuid='$uuid') AND $1;"; }
     cnt_xray=$(cnt "mode IN ('', 'xray')")
     cnt_zivpn=$(cnt "mode='zivpn'")
@@ -2932,7 +2899,6 @@ SQL
     cnt_orange_fast=$(cnt "mode='orange_fast'")
     cnt_orange_fast2=$(cnt "mode='orange_fast2'")
     cnt_orange_fast3=$(cnt "mode='orange_fast3'")
-    cnt_orange_fast4=$(cnt "mode='orange_fast4'")
     cnt_orange_fast2=$(cnt "mode='orange_fast2'")
     cnt_orange_fast3=$(cnt "mode='orange_fast3'")
     local ok_cfgs=1
@@ -2948,9 +2914,6 @@ SQL
     if (( want_orange_fast3 )) && (( cnt_orange_fast3 < 2 )); then
         error "Orange Fast 3 : $cnt_orange_fast3/2 configs insérées — famille incomplète"; ok_cfgs=0
     fi
-    if (( want_orange_fast4 )) && (( cnt_orange_fast4 < 1 )); then
-        error "Orange Fast 4 D : $cnt_orange_fast4/1 configs insérées — famille incomplète"; ok_cfgs=0
-    fi
     if (( want_zivpn )) && (( cnt_zivpn < 2 )); then
         error "ZIVPN : $cnt_zivpn/2 configs insérées — famille incomplète"; ok_cfgs=0
     fi
@@ -2961,7 +2924,7 @@ SQL
         error "V2Ray+SlowDNS : $cnt_v2dns/2 configs insérées — famille incomplète"; ok_cfgs=0
     fi
     if (( ok_cfgs )); then
-        msg "Configs vérifiées par famille (XRAY:$cnt_xray/3 ZIVPN:$cnt_zivpn/2 SSH+DNS:$cnt_sshdns/2 V2Ray+DNS:$cnt_v2dns/2 OrangeFast:$cnt_orange_fast/1 OrangeFast2:$cnt_orange_fast2/1 OrangeFast3:$cnt_orange_fast3/1 OrangeFast4D:$cnt_orange_fast4/1)"
+        msg "Configs vérifiées par famille (XRAY:$cnt_xray/3 ZIVPN:$cnt_zivpn/2 SSH+DNS:$cnt_sshdns/2 V2Ray+DNS:$cnt_v2dns/2 OrangeFast:$cnt_orange_fast/1 OrangeFast2:$cnt_orange_fast2/1 OrangeFast3:$cnt_orange_fast3/1)"
     else
         warn "Supprimez ce compte et recréez-le, ou complétez les familles manquantes à la main"
     fi
@@ -2972,9 +2935,6 @@ SQL
     fi
     if (( want_orange_fast3 )); then
         ssh_account_upsert "$ORANGE_FAST3_USER" "$ORANGE_FAST3_PASS" "$expires"
-    fi
-    if (( want_orange_fast4 )); then
-        ssh_account_upsert "$ORANGE_FAST4_USER" "$ORANGE_FAST4_PASS" "$expires"
     fi
     # MTN 100/150Mo désormais en SSH (port 80) : provisionner le compte SSH.
     if (( want_xray )); then
@@ -3094,16 +3054,15 @@ create_test_user() {
     echo -e "   ${CYAN}6${NC}) MTN Illimité (VLESS WS TLS)"
     echo -e "   ${CYAN}7${NC}) Orange Fast 2 (VLESS WS TLS, host dédié)"
     echo -e "   ${CYAN}8${NC}) Orange Fast 3 (SSH + Payload personnalisé)"
-    echo -e "   ${CYAN}9${NC}) Orange Fast 4 D (SSH + Payload personnalisé, 1 profil)"
     echo -e "   ${CYAN}0${NC}) Toutes"
     local cfg_sel
     read -r -p "Choix (ex: 1,3,4 ou 0 pour tout): " cfg_sel
     cfg_sel=$(printf '%s' "$cfg_sel" | tr -d ' ')
     [[ -n "$cfg_sel" ]] || cfg_sel="0"
     case "$cfg_sel" in t|T|toutes|all) cfg_sel="0" ;; esac
-    [[ "$cfg_sel" =~ ^[0-9,]+$ ]] || { error "Selection invalide"; pause; return 1; }
+    [[ "$cfg_sel" =~ ^[0-8,]+$ ]] || { error "Selection invalide"; pause; return 1; }
     want() { [[ ",$cfg_sel," == *",0,"* || ",$cfg_sel," == *",$1,"* ]]; }
-    local want_xray=0 want_zivpn=0 want_sshdns=0 want_v2dns=0 want_orange_fast=0 want_mtn_unlimited=0 want_orange_fast2=0 want_orange_fast3=0 want_orange_fast4=0
+    local want_xray=0 want_zivpn=0 want_sshdns=0 want_v2dns=0 want_orange_fast=0 want_mtn_unlimited=0 want_orange_fast2=0 want_orange_fast3=0
     if want 1; then want_xray=1; fi
     if want 2; then want_zivpn=1; fi
     if want 3; then want_sshdns=1; fi
@@ -3112,8 +3071,7 @@ create_test_user() {
     if want 6; then want_mtn_unlimited=1; fi
     if want 7; then want_orange_fast2=1; fi
     if want 8; then want_orange_fast3=1; fi
-    if want 9; then want_orange_fast4=1; fi
-    [[ $((want_xray + want_zivpn + want_sshdns + want_v2dns + want_orange_fast + want_mtn_unlimited + want_orange_fast2 + want_orange_fast3 + want_orange_fast4)) -ge 1 ]] \
+    [[ $((want_xray + want_zivpn + want_sshdns + want_v2dns + want_orange_fast + want_mtn_unlimited + want_orange_fast2 + want_orange_fast3)) -ge 1 ]] \
         || { error "Aucune config choisie"; pause; return 1; }
 
     echo
@@ -3125,7 +3083,6 @@ create_test_user() {
     if (( want_orange_fast )); then ensure_tunnel xray || ok=0; fi
     if (( want_mtn_unlimited )); then ensure_tunnel xray || ok=0; fi
     if (( want_orange_fast3 )); then ensure_tunnel ssh || ok=0; fi
-    if (( want_orange_fast4 )); then ensure_tunnel ssh || ok=0; fi
     [[ $ok -eq 1 ]] || { error "Tunnels incomplets — voir ci-dessus"; pause; return 1; }
 
     local domain server_addr code xray_uuid zivpn_pass ssh_pass ns4 nv4 dnstt_pub
@@ -3195,18 +3152,6 @@ INSERT INTO vpn_configs (user_id, server_address, server_port, protocol, transpo
 SELECT id, '$(sqlq "$of3_addr")', $ORANGE_FAST3_PORT, 'ssh', 'tcp', 0, '$(sqlq "$of3_addr")', '$(sqlq "$of3_addr")', 'orange_fast3', 'orange_fast3', '0', '$ORANGE_FAST3_UUID', '$(sqlq "$of3_user")', '$(sqlq "$of3_pass")', '$ORANGE_FAST3_PATH', '$(sqlq "$of3_payload")' FROM users WHERE uuid='$uuid';
 SQL
     fi
-    if (( want_orange_fast4 )); then
-    local of4_addr of4_user of4_pass of4_payload
-    of4_addr=$(orange_fast4_config_get); [[ -n "$of4_addr" ]] || of4_addr="$ORANGE_FAST4_ADDR"
-    of4_user=$(orange_fast4_user_get); [[ -n "$of4_user" ]] || of4_user="$ORANGE_FAST4_USER"
-    of4_pass=$(orange_fast4_pass_get); [[ -n "$of4_pass" ]] || of4_pass="$ORANGE_FAST4_PASS"
-    of4_payload=$(orange_fast4_payload_get)
-    cat << SQL
--- Un seul profil Orange Fast 4 D (pas de round-robin, connexion SSH simple).
-INSERT INTO vpn_configs (user_id, server_address, server_port, protocol, transport, tls, sni, host, isp, mode, tier, xray_uuid, ssh_user, ssh_pass, path, ssh_payload)
-SELECT id, '$(sqlq "$of4_addr")', $ORANGE_FAST4_PORT, 'ssh', 'tcp', 0, '$(sqlq "$of4_addr")', '$(sqlq "$of4_addr")', 'orange_fast4', 'orange_fast4', '0', '$ORANGE_FAST4_UUID', '$(sqlq "$of4_user")', '$(sqlq "$of4_pass")', '$ORANGE_FAST4_PATH', '$(sqlq "$of4_payload")' FROM users WHERE uuid='$uuid';
-SQL
-    fi
     if (( want_zivpn )); then
     cat << SQL
 INSERT INTO vpn_configs (user_id, server_address, server_port, protocol, transport, tls, sni, host, isp, mode, tier, xray_uuid, zivpn_password, port_range)
@@ -3239,7 +3184,7 @@ SQL
     rm -f "$sql_err"
 
     # Verification par famille
-    local cnt cnt_xray=0 cnt_zivpn=0 cnt_sshdns=0 cnt_v2dns=0 cnt_orange_fast=0 cnt_orange_fast2=0 cnt_orange_fast3=0 cnt_orange_fast4=0
+    local cnt cnt_xray=0 cnt_zivpn=0 cnt_sshdns=0 cnt_v2dns=0 cnt_orange_fast=0
     cnt() { sqlite3 -batch "$DB_PATH" "SELECT COUNT(*) FROM vpn_configs WHERE user_id=(SELECT id FROM users WHERE uuid='$uuid') AND $1;"; }
     cnt_xray=$(cnt "mode IN ('', 'xray')")
     cnt_zivpn=$(cnt "mode='zivpn'")
@@ -3248,19 +3193,12 @@ SQL
     cnt_orange_fast=$(cnt "mode='orange_fast'")
     cnt_orange_fast2=$(cnt "mode='orange_fast2'")
     cnt_orange_fast3=$(cnt "mode='orange_fast3'")
-    cnt_orange_fast4=$(cnt "mode='orange_fast4'")
     local ok_cfgs=1
     if (( want_xray )) && (( cnt_xray < 3 )); then
         error "XRAY : $cnt_xray/3 configs inseres — famille incomplete"; ok_cfgs=0
     fi
     if (( want_orange_fast )) && (( cnt_orange_fast < 1 )); then
         error "Orange Fast : $cnt_orange_fast/1 configs inseres — famille incomplete"; ok_cfgs=0
-    fi
-    if (( want_orange_fast3 )) && (( cnt_orange_fast3 < 2 )); then
-        error "Orange Fast 3 : $cnt_orange_fast3/2 configs inseres — famille incomplete"; ok_cfgs=0
-    fi
-    if (( want_orange_fast4 )) && (( cnt_orange_fast4 < 1 )); then
-        error "Orange Fast 4 D : $cnt_orange_fast4/1 configs inseres — famille incomplete"; ok_cfgs=0
     fi
     if (( want_zivpn )) && (( cnt_zivpn < 2 )); then
         error "ZIVPN : $cnt_zivpn/2 configs inseres — famille incomplete"; ok_cfgs=0
@@ -3272,7 +3210,7 @@ SQL
         error "V2Ray+SlowDNS : $cnt_v2dns/2 configs inseres — famille incomplete"; ok_cfgs=0
     fi
     if (( ok_cfgs )); then
-        msg "Configs verifiees par famille (XRAY:$cnt_xray/3 ZIVPN:$cnt_zivpn/2 SSH+DNS:$cnt_sshdns/2 V2Ray+DNS:$cnt_v2dns/2 OrangeFast:$cnt_orange_fast/1 OrangeFast2:$cnt_orange_fast2/1 OrangeFast3:$cnt_orange_fast3/1 OrangeFast4D:$cnt_orange_fast4/1)"
+        msg "Configs verifiees par famille (XRAY:$cnt_xray/3 ZIVPN:$cnt_zivpn/2 SSH+DNS:$cnt_sshdns/2 V2Ray+DNS:$cnt_v2dns/2 OrangeFast:$cnt_orange_fast/1 OrangeFast2:$cnt_orange_fast2/1 OrangeFast3:$cnt_orange_fast3/1)"
     else
         warn "Supprimez ce compte et recreez-le, ou completez les familles manquantes a la main"
     fi
@@ -3425,28 +3363,22 @@ add_configs_to_user() { # $1 user_id
     echo -e "   ${CYAN}4${NC}) V2Ray + SlowDNS"
     echo -e "   ${CYAN}5${NC}) Orange Fast (VLESS WS TLS)"
     echo -e "   ${CYAN}6${NC}) MTN Illimité (VLESS WS TLS)"
-    echo -e "   ${CYAN}7${NC}) Orange Fast 2 (VLESS WS TLS, host dédié)"
-    echo -e "   ${CYAN}8${NC}) Orange Fast 3 (SSH + Payload personnalisé)"
-    echo -e "   ${CYAN}9${NC}) Orange Fast 4 D (SSH + Payload personnalisé, 1 profil)"
     echo -e "   ${CYAN}0${NC}) Toutes"
     local cfg_sel
     read -r -p "Choix (ex: 1,3,4 ou 0 pour tout): " cfg_sel
     cfg_sel=$(printf '%s' "$cfg_sel" | tr -d ' ')
     [[ -n "$cfg_sel" ]] || cfg_sel="0"
     case "$cfg_sel" in t|T|toutes|all) cfg_sel="0" ;; esac
-    [[ "$cfg_sel" =~ ^[0-9,]+$ ]] || { error "Sélection invalide"; pause; return 1; }
+    [[ "$cfg_sel" =~ ^[0-6,]+$ ]] || { error "Sélection invalide"; pause; return 1; }
     want() { [[ ",$cfg_sel," == *",0,"* || ",$cfg_sel," == *",$1,"* ]]; }
-    local want_xray=0 want_zivpn=0 want_sshdns=0 want_v2dns=0 want_orange_fast=0 want_mtn_unlimited=0 want_orange_fast2=0 want_orange_fast3=0 want_orange_fast4=0
+    local want_xray=0 want_zivpn=0 want_sshdns=0 want_v2dns=0 want_orange_fast=0 want_mtn_unlimited=0
     if want 1; then want_xray=1; fi
     if want 2; then want_zivpn=1; fi
     if want 3; then want_sshdns=1; fi
     if want 4; then want_v2dns=1; fi
     if want 5; then want_orange_fast=1; fi
     if want 6; then want_mtn_unlimited=1; fi
-    if want 7; then want_orange_fast2=1; fi
-    if want 8; then want_orange_fast3=1; fi
-    if want 9; then want_orange_fast4=1; fi
-    [[ $((want_xray + want_zivpn + want_sshdns + want_v2dns + want_orange_fast + want_mtn_unlimited + want_orange_fast2 + want_orange_fast3 + want_orange_fast4)) -ge 1 ]] \
+    [[ $((want_xray + want_zivpn + want_sshdns + want_v2dns + want_orange_fast)) -ge 1 ]] \
         || { error "Aucune config choisie"; pause; return 1; }
 
     local sql_err
