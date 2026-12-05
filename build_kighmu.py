@@ -23,8 +23,6 @@ ENTRYPOINT ["/bin/vpn-app"]
 DOCKERIGNORE = """\
 .git
 .github
-android
-web
 *.md
 *.log
 .env
