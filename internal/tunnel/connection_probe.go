@@ -40,7 +40,6 @@ func DefaultProbeConfig() ProbeConfig {
 			http.StatusServiceUnavailable:  {},
 			http.StatusGatewayTimeout:      {},
 			http.StatusFound:               {},
-			http.StatusMovedTemporarily:    {},
 		},
 		AcceptCodes: map[int]struct{}{
 			http.StatusOK:               {},
@@ -92,8 +91,10 @@ func DialHTTPProbe(network, address string, cfg ProbeConfig) (net.Conn, error) {
 		}
 
 		u := &url.URL{Scheme: "https", Host: address, Path: "/"}
+		ctx, cancel := context.WithTimeout(context.Background(), cfg.Timeout)
+		defer cancel()
 		req, err := http.NewRequestWithContext(
-			context.WithTimeout(context.Background(), cfg.Timeout),
+			ctx,
 			http.MethodGet,
 			u.String(),
 			nil,
