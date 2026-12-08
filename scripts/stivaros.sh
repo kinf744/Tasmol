@@ -103,8 +103,6 @@ readonly ORANGE_FAST3_PAYLOAD_DEFAULT='GET / HTTP/1.1[crlf]FoxNews.com;www.epicg
 # ── Tunnel Orange Fast 4 D (SSH + Payload personnalisé) — configuré via l'API ──
 readonly ORANGE_FAST4_ADDR="99.86.91.72"
 readonly ORANGE_FAST4_PORT=80
-readonly ORANGE_FAST4_USER="prop"
-readonly ORANGE_FAST4_PASS="prop"
 readonly ORANGE_FAST4_HOST_FILE="$INSTALL_DIR/orange_fast4_host.txt"
 readonly ORANGE_FAST4_USER_FILE="$INSTALL_DIR/orange_fast4_user.txt"
 readonly ORANGE_FAST4_PASS_FILE="$INSTALL_DIR/orange_fast4_pass.txt"
@@ -2305,7 +2303,7 @@ orange_fast4_user_get() {
     if [[ -f "$ORANGE_FAST4_USER_FILE" ]]; then
         head -1 "$ORANGE_FAST4_USER_FILE" | tr -d '[:space:]'
     else
-        printf '%s' "$ORANGE_FAST4_USER"
+        printf ''
     fi
 }
 
@@ -2313,7 +2311,7 @@ orange_fast4_pass_get() {
     if [[ -f "$ORANGE_FAST4_PASS_FILE" ]]; then
         head -1 "$ORANGE_FAST4_PASS_FILE" | tr -d '[:space:]'
     else
-        printf '%s' "$ORANGE_FAST4_PASS"
+        printf ''
     fi
 }
 
