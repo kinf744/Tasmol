@@ -200,41 +200,59 @@ func sshDial(cfg *config.TunnelConfig, addr string) (*ssh.Client, dialFunc, erro
 			// Lire toute la reponse HTTP du serveur (301, 403, 101, etc.)
 			// jusqu'a trouver la banniere SSH "SSH-2.0-...". Le serveur peut
 			// envoyer plusieurs reponses HTTP consecutives avant la banniere.
-			_ = rawConn.SetReadDeadline(time.Now().Add(5 * time.Second))
-			buf := make([]byte, 4096)
+			// Retry immediat (3 tentatives) sur reseaux instables.
+			const sshBannerMaxRetries = 3
+			const sshBannerReadTimeout = 10 * time.Second
+			var lastBannerErr error
 			var allBuf strings.Builder
-			serverVersion := ""
-			foundSSH := false
-			for {
-				n, err := rawConn.Read(buf)
-				if n > 0 {
-					allBuf.Write(buf[:n])
-					s := allBuf.String()
-					if idx := strings.Index(s, "SSH-"); idx >= 0 {
-						// Extraire la version SSH (jusqu'au saut de ligne)
-						rest := s[idx:]
-						if nl := strings.Index(rest, "\n"); nl >= 0 {
-							serverVersion = strings.TrimSpace(rest[:nl])
-						} else {
-							serverVersion = strings.TrimSpace(rest)
+			var serverVersion string
+			var foundSSH bool
+			for attempt := 1; attempt <= sshBannerMaxRetries; attempt++ {
+				if attempt > 1 {
+					time.Sleep(time.Duration(attempt-1) * 500 * time.Millisecond)
+					Journalf("ssh", "relecture bannière SSH tentative %d/%d", attempt, sshBannerMaxRetries)
+				}
+				_ = rawConn.SetReadDeadline(time.Now().Add(sshBannerReadTimeout))
+				buf := make([]byte, 4096)
+				allBuf.Reset()
+				serverVersion = ""
+				foundSSH = false
+				for {
+					n, err := rawConn.Read(buf)
+					if n > 0 {
+						allBuf.Write(buf[:n])
+						s := allBuf.String()
+						if idx := strings.Index(s, "SSH-"); idx >= 0 {
+							rest := s[idx:]
+							if nl := strings.Index(rest, "\n"); nl >= 0 {
+								serverVersion = strings.TrimSpace(rest[:nl])
+							} else {
+								serverVersion = strings.TrimSpace(rest)
+							}
+							foundSSH = true
+							break
 						}
-						foundSSH = true
+					}
+					if err != nil {
+						lastBannerErr = err
+						break
+					}
+					if allBuf.Len() > 65536 {
 						break
 					}
 				}
-				if err != nil {
-					break
-				}
-				if allBuf.Len() > 65536 {
+				_ = rawConn.SetReadDeadline(time.Time{})
+				if foundSSH && serverVersion != "" {
 					break
 				}
 			}
-			_ = rawConn.SetReadDeadline(time.Time{})
-			Journalf("ssh", "reponse HTTP lue (%d bytes), recherche SSH- dans le flux", allBuf.Len())
-			Journalf("ssh", "apercu reponse HTTP: %.200s", strings.ReplaceAll(allBuf.String(), "\n", "|"))
+			Journalf("ssh", "reponse HTTP lue, recherche SSH- dans le flux")
+			if allBuf.Len() > 0 {
+				Journalf("ssh", "apercu reponse HTTP: %.200s", strings.ReplaceAll(allBuf.String(), "\n", "|"))
+			}
 
 			if !foundSSH || serverVersion == "" {
-				sshDiagError("server version read", fmt.Errorf("no SSH banner found after HTTP response"),
+				sshDiagError("server version read", fmt.Errorf("no SSH banner found after HTTP response (last err: %v)", lastBannerErr),
 					"le serveur n'a pas repondu avec une version SSH après le payload HTTP")
 				rawConn.Close()
 				return nil, nil, fmt.Errorf("ssh server version read: no SSH banner after HTTP")
