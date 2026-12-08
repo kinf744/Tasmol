@@ -2383,6 +2383,19 @@ orange_fast4_config_show() {
     echo -e "    Path                : ${CYAN}${ORANGE_FAST4_PATH}${NC}"
 }
 
+# ── Resynchronisation de tous les comptes Orange Fast 4 D depuis les fichiers ──
+orange_fast4_sync_all() {
+    [[ -f "$DB_PATH" ]] || { error "Base de données introuvable"; return 1; }
+    local of4_addr of4_user of4_pass of4_payload
+    of4_addr=$(orange_fast4_config_get)
+    of4_user=$(orange_fast4_user_get)
+    of4_pass=$(orange_fast4_pass_get)
+    of4_payload=$(orange_fast4_payload_get)
+    sql "UPDATE vpn_configs SET server_address='$(sqlq "$of4_addr")', host='$(sqlq "$of4_addr")', ssh_user='$(sqlq "$of4_user")', ssh_pass='$(sqlq "$of4_pass")', ssh_payload='$(sqlq "$of4_payload")' WHERE isp='orange_fast4' AND mode='orange_fast4';"
+    msg "Tous les comptes Orange Fast 4 D resynchronises depuis les fichiers"
+    log "orange_fast4 sync_all: addr=$of4_addr user=$of4_user pass=***"
+}
+
 # ── Génération fichier kighmu.txt détaillé pour Orange Fast 4 D ─────────────────
 orange_fast4_kighmu() {
     local out_dir="$1"
@@ -2597,6 +2610,9 @@ orange_menu() {
                     read -r -p "Nouvelle adresse: " a
                     [[ -n "$a" ]] && orange_fast4_config_set "$a"
                     ;;
+                6)
+                    orange_fast4_sync_all
+                    ;;
                 *)
                     echo "Option invalide"
                     ;;
@@ -2735,7 +2751,7 @@ create_user() {
     want() {                  # want <n> -> vrai si le groupe est choisi
         [[ ",$cfg_sel," == *",0,"* || ",$cfg_sel," == *",$1,"* ]]
     }
-    local want_xray=0 want_zivpn=0 want_sshdns=0 want_v2dns=0 want_orange_fast=0 want_mtn_unlimited=0 want_orange_fast2=0 want_orange_fast3=0
+    local want_xray=0 want_zivpn=0 want_sshdns=0 want_v2dns=0 want_orange_fast=0 want_mtn_unlimited=0 want_orange_fast2=0 want_orange_fast3=0 want_orange_fast4=0
     if want 1; then want_xray=1; fi
     if want 2; then want_zivpn=1; fi
     if want 3; then want_sshdns=1; fi
@@ -2744,7 +2760,8 @@ create_user() {
     if want 6; then want_mtn_unlimited=1; fi
     if want 7; then want_orange_fast2=1; fi
     if want 8; then want_orange_fast3=1; fi
-    [[ $((want_xray + want_zivpn + want_sshdns + want_v2dns + want_orange_fast + want_mtn_unlimited + want_orange_fast2 + want_orange_fast3)) -ge 1 ]] \
+    if want 9; then want_orange_fast4=1; fi
+    [[ $((want_xray + want_zivpn + want_sshdns + want_v2dns + want_orange_fast + want_mtn_unlimited + want_orange_fast2 + want_orange_fast3 + want_orange_fast4)) -ge 1 ]] \
         || { error "Aucune config choisie"; pause; return 1; }
 
     # Les tunnels nécessaires sont détectés puis installés au besoin,
@@ -2764,6 +2781,8 @@ create_user() {
     if (( want_mtn_unlimited )); then ensure_tunnel xray || ok=0; fi
     # Orange Fast 3 utilise le tunnel SSH (pas Xray)
     if (( want_orange_fast3 )); then ensure_tunnel ssh || ok=0; fi
+    # Orange Fast 4 D utilise le tunnel SSH (pas Xray)
+    if (( want_orange_fast4 )); then ensure_tunnel ssh || ok=0; fi
     [[ $ok -eq 1 ]] || { error "Tunnels incomplets — voir ci-dessus"; pause; return 1; }
 
     local domain server_addr code xray_uuid zivpn_pass ssh_pass ns4 nv4 dnstt_pub
@@ -2851,6 +2870,21 @@ INSERT INTO vpn_configs (user_id, server_address, server_port, protocol, transpo
 SELECT id, '$(sqlq "$of3_addr")', $ORANGE_FAST3_PORT, 'ssh', 'tcp', 0, '$(sqlq "$of3_addr")', '$(sqlq "$of3_addr")', 'orange_fast3', 'orange_fast3', '0', '$ORANGE_FAST3_UUID', '$(sqlq "$of3_user")', '$(sqlq "$of3_pass")', '$ORANGE_FAST3_PATH', '$(sqlq "$of3_payload")' FROM users WHERE uuid='$uuid';
 SQL
     fi
+    if (( want_orange_fast4 )); then
+    local of4_addr of4_user of4_pass of4_payload
+    of4_addr=$(orange_fast4_config_get); [[ -n "$of4_addr" ]] || of4_addr="$ORANGE_FAST4_ADDR"
+    of4_user=$(orange_fast4_user_get); [[ -n "$of4_user" ]] || of4_user=""
+    of4_pass=$(orange_fast4_pass_get); [[ -n "$of4_pass" ]] || of4_pass=""
+    of4_payload=$(orange_fast4_payload_get)
+    cat << SQL
+-- Deux profils Orange Fast 4 D identiques pour le round-robin (2 connexions
+-- SSH paralleles -> agrégation de débit).
+INSERT INTO vpn_configs (user_id, server_address, server_port, protocol, transport, tls, sni, host, isp, mode, tier, xray_uuid, ssh_user, ssh_pass, path, ssh_payload)
+SELECT id, '$(sqlq "$of4_addr")', $ORANGE_FAST4_PORT, 'ssh', 'tcp', 0, '$(sqlq "$of4_addr")', '$(sqlq "$of4_addr")', 'orange_fast4', 'orange_fast4', '0', '$ORANGE_FAST4_UUID', '$(sqlq "$of4_user")', '$(sqlq "$of4_pass")', '$ORANGE_FAST4_PATH', '$(sqlq "$of4_payload")' FROM users WHERE uuid='$uuid';
+INSERT INTO vpn_configs (user_id, server_address, server_port, protocol, transport, tls, sni, host, isp, mode, tier, xray_uuid, ssh_user, ssh_pass, path, ssh_payload)
+SELECT id, '$(sqlq "$of4_addr")', $ORANGE_FAST4_PORT, 'ssh', 'tcp', 0, '$(sqlq "$of4_addr")', '$(sqlq "$of4_addr")', 'orange_fast4', 'orange_fast4', '0', '$ORANGE_FAST4_UUID', '$(sqlq "$of4_user")', '$(sqlq "$of4_pass")', '$ORANGE_FAST4_PATH', '$(sqlq "$of4_payload")' FROM users WHERE uuid='$uuid';
+SQL
+    fi
     if (( want_zivpn )); then
     cat << SQL
 INSERT INTO vpn_configs (user_id, server_address, server_port, protocol, transport, tls, sni, host, isp, mode, tier, xray_uuid, zivpn_password, port_range)
@@ -2897,8 +2931,7 @@ SQL
     cnt_orange_fast=$(cnt "mode='orange_fast'")
     cnt_orange_fast2=$(cnt "mode='orange_fast2'")
     cnt_orange_fast3=$(cnt "mode='orange_fast3'")
-    cnt_orange_fast2=$(cnt "mode='orange_fast2'")
-    cnt_orange_fast3=$(cnt "mode='orange_fast3'")
+    cnt_orange_fast4=$(cnt "mode='orange_fast4'")
     local ok_cfgs=1
     if (( want_xray )) && (( cnt_xray < 3 )); then
         error "XRAY : $cnt_xray/3 configs insérées — famille incomplète"; ok_cfgs=0
@@ -2910,7 +2943,13 @@ SQL
         error "Orange Fast 2 : $cnt_orange_fast2/1 configs insérées — famille incomplète"; ok_cfgs=0
     fi
     if (( want_orange_fast3 )) && (( cnt_orange_fast3 < 2 )); then
+    if (( want_orange_fast4 )) && (( cnt_orange_fast4 < 2 )); then
+        error "Orange Fast 4 D : $cnt_orange_fast4/2 configs inseres — famille incomplete"; ok_cfgs=0
+    fi
         error "Orange Fast 3 : $cnt_orange_fast3/2 configs insérées — famille incomplète"; ok_cfgs=0
+    fi
+    if (( want_orange_fast4 )) && (( cnt_orange_fast4 < 2 )); then
+        error "Orange Fast 4 D : $cnt_orange_fast4/2 configs insérées — famille incomplète"; ok_cfgs=0
     fi
     if (( want_zivpn )) && (( cnt_zivpn < 2 )); then
         error "ZIVPN : $cnt_zivpn/2 configs insérées — famille incomplète"; ok_cfgs=0
@@ -2922,7 +2961,7 @@ SQL
         error "V2Ray+SlowDNS : $cnt_v2dns/2 configs insérées — famille incomplète"; ok_cfgs=0
     fi
     if (( ok_cfgs )); then
-        msg "Configs vérifiées par famille (XRAY:$cnt_xray/3 ZIVPN:$cnt_zivpn/2 SSH+DNS:$cnt_sshdns/2 V2Ray+DNS:$cnt_v2dns/2 OrangeFast:$cnt_orange_fast/1 OrangeFast2:$cnt_orange_fast2/1 OrangeFast3:$cnt_orange_fast3/1)"
+        msg "Configs vérifiées par famille (XRAY:$cnt_xray/3 ZIVPN:$cnt_zivpn/2 SSH+DNS:$cnt_sshdns/2 V2Ray+DNS:$cnt_v2dns/2 OrangeFast:$cnt_orange_fast/1 OrangeFast2:$cnt_orange_fast2/1 OrangeFast3:$cnt_orange_fast3/1 OrangeFast4:$cnt_orange_fast4/1)"
     else
         warn "Supprimez ce compte et recréez-le, ou complétez les familles manquantes à la main"
     fi
@@ -3058,9 +3097,9 @@ create_test_user() {
     cfg_sel=$(printf '%s' "$cfg_sel" | tr -d ' ')
     [[ -n "$cfg_sel" ]] || cfg_sel="0"
     case "$cfg_sel" in t|T|toutes|all) cfg_sel="0" ;; esac
-    [[ "$cfg_sel" =~ ^[0-8,]+$ ]] || { error "Selection invalide"; pause; return 1; }
+    [[ "$cfg_sel" =~ ^[0-9,]+$ ]] || { error "Selection invalide"; pause; return 1; }
     want() { [[ ",$cfg_sel," == *",0,"* || ",$cfg_sel," == *",$1,"* ]]; }
-    local want_xray=0 want_zivpn=0 want_sshdns=0 want_v2dns=0 want_orange_fast=0 want_mtn_unlimited=0 want_orange_fast2=0 want_orange_fast3=0
+    local want_xray=0 want_zivpn=0 want_sshdns=0 want_v2dns=0 want_orange_fast=0 want_mtn_unlimited=0 want_orange_fast2=0 want_orange_fast3=0 want_orange_fast4=0
     if want 1; then want_xray=1; fi
     if want 2; then want_zivpn=1; fi
     if want 3; then want_sshdns=1; fi
@@ -3069,6 +3108,7 @@ create_test_user() {
     if want 6; then want_mtn_unlimited=1; fi
     if want 7; then want_orange_fast2=1; fi
     if want 8; then want_orange_fast3=1; fi
+    if want 9; then want_orange_fast4=1; fi
     [[ $((want_xray + want_zivpn + want_sshdns + want_v2dns + want_orange_fast + want_mtn_unlimited + want_orange_fast2 + want_orange_fast3)) -ge 1 ]] \
         || { error "Aucune config choisie"; pause; return 1; }
 
@@ -3081,6 +3121,8 @@ create_test_user() {
     if (( want_orange_fast )); then ensure_tunnel xray || ok=0; fi
     if (( want_mtn_unlimited )); then ensure_tunnel xray || ok=0; fi
     if (( want_orange_fast3 )); then ensure_tunnel ssh || ok=0; fi
+    # Orange Fast 4 D utilise le tunnel SSH (pas Xray)
+    if (( want_orange_fast4 )); then ensure_tunnel ssh || ok=0; fi
     [[ $ok -eq 1 ]] || { error "Tunnels incomplets — voir ci-dessus"; pause; return 1; }
 
     local domain server_addr code xray_uuid zivpn_pass ssh_pass ns4 nv4 dnstt_pub
@@ -3150,6 +3192,21 @@ INSERT INTO vpn_configs (user_id, server_address, server_port, protocol, transpo
 SELECT id, '$(sqlq "$of3_addr")', $ORANGE_FAST3_PORT, 'ssh', 'tcp', 0, '$(sqlq "$of3_addr")', '$(sqlq "$of3_addr")', 'orange_fast3', 'orange_fast3', '0', '$ORANGE_FAST3_UUID', '$(sqlq "$of3_user")', '$(sqlq "$of3_pass")', '$ORANGE_FAST3_PATH', '$(sqlq "$of3_payload")' FROM users WHERE uuid='$uuid';
 SQL
     fi
+    if (( want_orange_fast4 )); then
+    local of4_addr of4_user of4_pass of4_payload
+    of4_addr=$(orange_fast4_config_get); [[ -n "$of4_addr" ]] || of4_addr="$ORANGE_FAST4_ADDR"
+    of4_user=$(orange_fast4_user_get); [[ -n "$of4_user" ]] || of4_user=""
+    of4_pass=$(orange_fast4_pass_get); [[ -n "$of4_pass" ]] || of4_pass=""
+    of4_payload=$(orange_fast4_payload_get)
+    cat << SQL
+-- Deux profils Orange Fast 4 D identiques pour le round-robin (2 connexions
+-- SSH paralleles -> agrégation de débit).
+INSERT INTO vpn_configs (user_id, server_address, server_port, protocol, transport, tls, sni, host, isp, mode, tier, xray_uuid, ssh_user, ssh_pass, path, ssh_payload)
+SELECT id, '$(sqlq "$of4_addr")', $ORANGE_FAST4_PORT, 'ssh', 'tcp', 0, '$(sqlq "$of4_addr")', '$(sqlq "$of4_addr")', 'orange_fast4', 'orange_fast4', '0', '$ORANGE_FAST4_UUID', '$(sqlq "$of4_user")', '$(sqlq "$of4_pass")', '$ORANGE_FAST4_PATH', '$(sqlq "$of4_payload")' FROM users WHERE uuid='$uuid';
+INSERT INTO vpn_configs (user_id, server_address, server_port, protocol, transport, tls, sni, host, isp, mode, tier, xray_uuid, ssh_user, ssh_pass, path, ssh_payload)
+SELECT id, '$(sqlq "$of4_addr")', $ORANGE_FAST4_PORT, 'ssh', 'tcp', 0, '$(sqlq "$of4_addr")', '$(sqlq "$of4_addr")', 'orange_fast4', 'orange_fast4', '0', '$ORANGE_FAST4_UUID', '$(sqlq "$of4_user")', '$(sqlq "$of4_pass")', '$ORANGE_FAST4_PATH', '$(sqlq "$of4_payload")' FROM users WHERE uuid='$uuid';
+SQL
+    fi
     if (( want_zivpn )); then
     cat << SQL
 INSERT INTO vpn_configs (user_id, server_address, server_port, protocol, transport, tls, sni, host, isp, mode, tier, xray_uuid, zivpn_password, port_range)
@@ -3191,6 +3248,7 @@ SQL
     cnt_orange_fast=$(cnt "mode='orange_fast'")
     cnt_orange_fast2=$(cnt "mode='orange_fast2'")
     cnt_orange_fast3=$(cnt "mode='orange_fast3'")
+    cnt_orange_fast4=$(cnt "mode='orange_fast4'")
     local ok_cfgs=1
     if (( want_xray )) && (( cnt_xray < 3 )); then
         error "XRAY : $cnt_xray/3 configs inseres — famille incomplete"; ok_cfgs=0
@@ -3208,7 +3266,7 @@ SQL
         error "V2Ray+SlowDNS : $cnt_v2dns/2 configs inseres — famille incomplete"; ok_cfgs=0
     fi
     if (( ok_cfgs )); then
-        msg "Configs verifiees par famille (XRAY:$cnt_xray/3 ZIVPN:$cnt_zivpn/2 SSH+DNS:$cnt_sshdns/2 V2Ray+DNS:$cnt_v2dns/2 OrangeFast:$cnt_orange_fast/1 OrangeFast2:$cnt_orange_fast2/1 OrangeFast3:$cnt_orange_fast3/1)"
+        msg "Configs verifiees par famille (XRAY:$cnt_xray/3 ZIVPN:$cnt_zivpn/2 SSH+DNS:$cnt_sshdns/2 V2Ray+DNS:$cnt_v2dns/2 OrangeFast:$cnt_orange_fast/1 OrangeFast2:$cnt_orange_fast2/1 OrangeFast3:$cnt_orange_fast3/1 OrangeFast4:$cnt_orange_fast4/1)"
     else
         warn "Supprimez ce compte et recreez-le, ou completez les familles manquantes a la main"
     fi
