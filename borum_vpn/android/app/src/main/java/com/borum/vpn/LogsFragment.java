@@ -384,6 +384,7 @@ public class LogsFragment extends Fragment implements VpnEventBus.Observer {
                 .setTitle(R.string.logs_clear_title)
                 .setMessage(R.string.logs_clear_msg)
                 .setPositiveButton(R.string.logs_clear_confirm, (d, which) -> {
+                    if (!isAdded()) return;
                     bus.clear();
                     if (timeline != null) {
                         timeline.removeAllViews();

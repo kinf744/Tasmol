@@ -201,6 +201,7 @@ public class SettingsFragment extends Fragment {
                         .setTitle("Réinitialiser les réglages ?")
                         .setMessage("Les profils et serveurs restent intacts.")
                         .setPositiveButton("Réinitialiser", (d, w) -> {
+                            if (!isAdded()) return;
                             app.resetSettings();
                             toast("Réglages réinitialisés");
                             refreshSwitches(v);

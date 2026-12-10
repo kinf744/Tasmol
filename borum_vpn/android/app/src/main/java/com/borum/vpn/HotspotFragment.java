@@ -199,6 +199,7 @@ public class HotspotFragment extends Fragment {
                 .setMessage("Activez le point d'accès Wi-Fi système pour que "
                         + "d'autres appareils rejoignent ce téléphone, puis revenez ici.")
                 .setPositiveButton("Ouvrir réglages", (d, w) -> {
+                    if (!isAdded()) return;
                     try {
                         startActivity(new Intent("android.settings.TETHER_SETTINGS"));
                     } catch (Exception e1) {
@@ -210,7 +211,10 @@ public class HotspotFragment extends Fragment {
                     }
                     toast("Activez le point d'accès, puis Démarrer");
                 })
-                .setNeutralButton("Continuer quand même", (d, w) -> startRelay())
+                .setNeutralButton("Continuer quand même", (d, w) -> {
+                    if (!isAdded()) return;
+                    startRelay();
+                })
                 .setNegativeButton("Annuler", null)
                 .show();
     }
@@ -253,6 +257,7 @@ public class HotspotFragment extends Fragment {
                         + "format hôte:port — ex : 127.0.0.1:10808")
                 .setView(input)
                 .setPositiveButton("Démarrer", (d, w) -> {
+                    if (!isAdded()) return;
                     String v = input.getText().toString().trim();
                     String host = "127.0.0.1";
                     int p = 0;
