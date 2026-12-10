@@ -794,6 +794,7 @@ type NativeSSHTunnel struct {
 	ctx       context.Context
 	cancel    context.CancelFunc
 	startTime time.Time
+	lastStop  time.Time
 }
 
 func NewNativeSSHTunnel(cfg *config.TunnelConfig) *NativeSSHTunnel {
@@ -830,6 +831,21 @@ func (t *NativeSSHTunnel) Start(ctx context.Context) error {
 		Tracef("[ssh] already running, skip")
 		return nil
 	}
+	// Cooldown : si le tunnel vient d'etre arrete, attendre que le serveur
+	// libere l'ancienne session SSH avant de tenter une nouvelle connexion.
+	// Sans ce delai, toute reconnexion immediate echoue car le serveur garde
+	// l'ancienne session ouverte pendant quelques secondes. C'est le comportement
+	// attendu : premier essai apres deconnexion echoue, il faut attendre que le
+	// serveur libere la ressource.
+	if !t.lastStop.IsZero() {
+		elapsed := time.Since(t.lastStop)
+		cooldown := 5 * time.Second
+		if elapsed < cooldown {
+			wait := cooldown - elapsed
+			Infof("ssh", "cooldown actif : attente de %v avant nouvelle connexion", wait)
+			time.Sleep(wait)
+		}
+	}
 	logSSHProfile(t.config, "native (in-process SSH)", 0)
 	Tracef("[ssh] ssh %q@%s:%d via proxy %q",
 		hideUser(t.config, t.config.Auth.Username), t.config.Server.Host, t.config.Server.Port, t.config.SSH.Proxy)
@@ -847,18 +863,10 @@ func (t *NativeSSHTunnel) Start(ctx context.Context) error {
 	}
 	client, dialFn, err := sshDial(t.config, net.JoinHostPort(t.config.Server.Host, strconv.Itoa(port)))
 	if err != nil {
-		// Premier essai echec : le serveur peut garder l'ancienne connexion dans
-		// un etat intermediaire. Attendre et reessayer une fois.
-		Errorf("ssh", "sshDial essai 1 echec: %v", err)
-		time.Sleep(2 * time.Second)
-		client, dialFn, err = sshDial(t.config, net.JoinHostPort(t.config.Server.Host, strconv.Itoa(port)))
-		if err != nil {
-			Errorf("ssh", "sshDial essai 2 echec: %v", err)
-			t.status = StatusError
-			t.setError(err.Error())
-			return fmt.Errorf("ssh dial failed: %w", err)
-		}
-		Warnf("ssh", "connexion SSH etablie au second essai")
+		Errorf("ssh", "sshDial: %v", err)
+		t.status = StatusError
+		t.setError(err.Error())
+		return fmt.Errorf("ssh dial failed: %w", err)
 	}
 
 	ClearLiveSocksAddr(t.config.ID)
@@ -933,6 +941,7 @@ func (t *NativeSSHTunnel) Stop(ctx context.Context) error {
 		t.client.Close()
 	}
 	ClearLiveSocksAddr(t.config.ID)
+	t.lastStop = time.Now()
 	t.status = StatusStopped
 	return nil
 }
