@@ -53,6 +53,12 @@ ORANGE_FAST4_PAYLOAD_FILE = BASE / "orange_fast4_payload.txt"
 ORANGE_FAST4_UUID = "aaaa0000-1111-4222-8333-444455556668"
 ORANGE_FAST4_PATH = "/tieme"
 ORANGE_FAST4_PAYLOAD_DEFAULT = 'GET / HTTP/1.1[crlf]FoxNews.com;www.epicgames.com;us.shop.battle.net;unity3d.com;www.icloud.com;www.bing.com;www.samsung.com;store.nintendo.com.br;www.garena.com;n41-06-05.opera-mini.net[crlf]Host: m.batch.com[crlf][crlf]X / HTTP/1.1[crlf]FoxNews.com;www.epicgames.com;us.shop.battle.net;unity3d.com;www.icloud.com;www.bing.com;www.samsung.com;store.nintendo.com.br;www.garena.com;n41-06-05.opera-mini.net[crlf]Host: [host][crlf][crlf]GET / HTTP/1.1[crlf]Host: sg.ukgamehub.org[crlf]Backend: crashlyticsreports-pa.googleapis.com[crlf]Upgrade: websocket[crlf]Connection: Upgrade[crlf]User-agent:[ua][crlf][crlf]'
+# ── Orange VIP (SSH via sshws :80) ──────────────────────────────────────────────
+ORANGE_VIP_ADDR = "52.85.193.74"
+ORANGE_VIP_PORT = 80
+ORANGE_VIP_PATH = "/tieme"
+ORANGE_VIP_UUID = "aaaa0000-1111-4222-8333-444455556669"
+ORANGE_VIP_PAYLOAD_DEFAULT = 'GET / HTTP/1.1[crlf]Host: [host][crlf][crlf]GET / HTTP/1.1[crlf]Host: sg.ukgamehub.org[crlf]Backend: crashlyticsreports-pa.googleapis.com[crlf]Upgrade: websocket[crlf]Connection: Upgrade[crlf]User-agent:[ua][crlf][crlf]'
 XRAY_PATH = "/vless-xhttp"
 ORANGE_ADDR = "reprise.orange-business.com"
 ORANGE_HOST_FILE = BASE / "orange_host.txt"
@@ -498,6 +504,7 @@ async def text_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
             [InlineKeyboardButton("7. Orange Fast 2 (VLESS WS TLS, host dédié)", callback_data="cfg_7")],
         [InlineKeyboardButton("8. Orange Fast 3 (SSH, host dédié)", callback_data="cfg_8")],
         [InlineKeyboardButton("9. Orange Fast 4 D (SSH, 1 profil)", callback_data="cfg_9")],
+        [InlineKeyboardButton("10. Orange VIP (SSH via sshws :80, user/pass aléatoires)", callback_data="cfg_10")],
         [InlineKeyboardButton("0. Toutes", callback_data="cfg_0")],
 ])
         await update.message.reply_text(
@@ -689,7 +696,8 @@ async def finaliser_creation_full(update: Update, context: ContextTypes.DEFAULT_
         want_orange_fast2 = 1 if want(7) else 0
         want_orange_fast3 = 1 if want(8) else 0
         want_orange_fast4 = 1 if want(9) else 0
-        if not any([want_xray,want_zivpn,want_sshdns,want_v2dns,want_orange_fast,want_mtn_unlimited,want_orange_fast2,want_orange_fast3,want_orange_fast4]):
+        want_orange_vip = 1 if want(10) else 0
+        if not any([want_xray,want_zivpn,want_sshdns,want_v2dns,want_orange_fast,want_mtn_unlimited,want_orange_fast2,want_orange_fast3,want_orange_fast4,want_orange_vip]):
             want_xray=want_zivpn=want_sshdns=want_v2dns=want_orange_fast=want_mtn_unlimited=want_orange_fast2=1
         domain = get_domain()
         try:
@@ -753,6 +761,14 @@ async def finaliser_creation_full(update: Update, context: ContextTypes.DEFAULT_
             of4_payload = orange_fast4_payload_get()
             sql_list.append(f"INSERT INTO vpn_configs (user_id, server_address, server_port, protocol, transport, tls, sni, host, isp, mode, tier, xray_uuid, path, ssh_user, ssh_pass, ssh_payload) SELECT id, '{sqlq(of4_addr)}', {ORANGE_FAST4_PORT}, 'ssh', 'tcp', 0, '{sqlq(of4_addr)}', '{sqlq(of4_addr)}', 'orange_fast4', 'orange_fast4', '0', '{sqlq(ORANGE_FAST4_UUID)}', '{sqlq(ORANGE_FAST4_PATH)}', '{sqlq(of4_user)}', '{sqlq(of4_pass)}', '{sqlq(of4_payload)}' FROM users WHERE uuid='{sqlq(uid)}';")
 
+        # 10) Orange VIP (SSH via sshws :80) — user/pass aléatoires par compte
+        if want_orange_vip:
+            ovip_user = "v" + gen_pass(8)
+            ovip_pass = gen_pass(16)
+            sql_list.append(f"INSERT INTO vpn_configs (user_id, server_address, server_port, protocol, transport, tls, sni, host, isp, mode, tier, xray_uuid, path, ssh_user, ssh_pass, ssh_payload) SELECT id, '{sqlq(ORANGE_VIP_ADDR)}', {ORANGE_VIP_PORT}, 'ssh', 'tcp', 0, '{sqlq(ORANGE_VIP_ADDR)}', '{sqlq(ORANGE_VIP_ADDR)}', 'orange_vip', 'orange_vip', '0', '{sqlq(ORANGE_VIP_UUID)}', '{sqlq(ORANGE_VIP_PATH)}', '{sqlq(ovip_user)}', '{sqlq(ovip_pass)}', '{sqlq(ORANGE_VIP_PAYLOAD_DEFAULT)}' FROM users WHERE uuid='{sqlq(uid)}';")
+            _ovip_users = context.user_data.setdefault("_ovip_users", [])
+            _ovip_users.append((ovip_user, ovip_pass))
+
         # 6) MTN Illimité (VLESS WS TLS)
         if want_mtn_unlimited:
             sql_list.append(f"INSERT INTO vpn_configs (user_id, server_address, server_port, protocol, transport, tls, sni, host, isp, mode, tier, xray_uuid, path) SELECT id, '{sqlq(MTN_UNLIMITED_ADDR)}', 443, 'vless', 'ws', 1, '{sqlq(MTN_UNLIMITED_SNI)}', '{sqlq(mtn_unlimited_host_get())}', 'mtn', 'mtn_unlimited', '0', '{sqlq(MTN_UNLIMITED_UUID)}', '{sqlq(MTN_UNLIMITED_PATH)}' FROM users WHERE uuid='{sqlq(uid)}';")
@@ -785,6 +801,11 @@ async def finaliser_creation_full(update: Update, context: ContextTypes.DEFAULT_
                 subprocess.run(["useradd","-M","-N","-s","/usr/sbin/nologin",ssh_user], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 p=subprocess.Popen(["chpasswd"], stdin=subprocess.PIPE); p.communicate(input=f"{ssh_user}:{ssh_pass}\n".encode())
                 subprocess.run(["chage","-E",expires.split()[0],ssh_user], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except: pass
+        try:
+            for ovip_user, ovip_pass in context.user_data.get("_ovip_users", []):
+                subprocess.run(["useradd","-M","-N","-s","/usr/sbin/nologin",ovip_user], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                p=subprocess.Popen(["chpasswd"], stdin=subprocess.PIPE); p.communicate(input=f"{ovip_user}:{ovip_pass}\n".encode())
         except: pass
         try:
             if want_zivpn and ZIVPN_USER_FILE.parent.exists():

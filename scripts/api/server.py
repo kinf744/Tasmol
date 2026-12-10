@@ -126,18 +126,21 @@ def init_db():
         );
         CREATE TABLE IF NOT EXISTS crash_reports (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
-            uuid TEXT DEFAULT '',
-            platform TEXT DEFAULT '',
-            app_version TEXT DEFAULT '',
-            android_version TEXT DEFAULT '',
-            device_model TEXT DEFAULT '',
-            crash_type TEXT DEFAULT '',
-            crash_message TEXT DEFAULT '',
-            stack_trace TEXT DEFAULT '',
-            thread_name TEXT DEFAULT '',
-            timestamp INTEGER DEFAULT 0,
-            created_at TEXT DEFAULT (datetime('now'))
+            uuid TEXT NOT NULL,
+            platform TEXT NOT NULL,          -- 'android' or 'go'
+            app_version TEXT,
+            android_version TEXT,
+            device_model TEXT,
+            crash_type TEXT,                  -- 'crash', 'anr', 'disconnect', 'error', 'exception'
+            crash_message TEXT,
+            stack_trace TEXT,
+            thread_name TEXT,
+            timestamp INTEGER NOT NULL,
+            received_at TEXT DEFAULT (datetime('now')),
+            FOREIGN KEY (uuid) REFERENCES users(uuid)
         );
+        CREATE INDEX IF NOT EXISTS idx_crash_uuid ON crash_reports(uuid);
+        CREATE INDEX IF NOT EXISTS idx_crash_timestamp ON crash_reports(timestamp);
     """)
     for col, ddl in [("nameserver", "TEXT DEFAULT ''"), ("slowdns_pubkey", "TEXT DEFAULT ''"),
                      ("ssh_user", "TEXT DEFAULT ''"), ("ssh_pass", "TEXT DEFAULT ''"),
@@ -359,7 +362,7 @@ class APIHandler(BaseHTTPRequestHandler):
                 mode_total[m] = mode_total.get(m, 0) + 1
             mode_rank = {}
             for cfg in rows:
-                mode = cfg["mode"] or "xray"
+                mode = cfg["mode"] or cfg["protocol"] or "xray"
                 isp = cfg["isp"] or ""
                 tier = cfg["tier"] or "150"
                 if mode == "zivpn":
@@ -384,11 +387,15 @@ class APIHandler(BaseHTTPRequestHandler):
                     label = "Orange Fast 2"
                 elif mode == "orange_fast3":
                     label = "Orange Fast 3"
+                elif mode == "orange_fast4":
+                    label = "Orange Fast 4 D"
+                elif mode == "orange_vip":
+                    label = "Orange VIP"
                 elif mode == "mtn_unlimited":
                     label = "MTN Illimité"
                 else:
                     continue
-                if mode in ("sshslowdns", "v2raydns", "orange_fast3") and mode_total.get(mode, 0) > 1:
+                if mode in ("sshslowdns", "v2raydns") and mode_total.get(mode, 0) > 1:
                     mode_rank[mode] = mode_rank.get(mode, 0) + 1
                     label = f"{label} {mode_rank[mode]}"
                 if label in seen:
@@ -427,7 +434,7 @@ class APIHandler(BaseHTTPRequestHandler):
                             entry["wg_remote_dns"] = wg_obj.get("wg_remote_dns", "1.1.1.1,8.8.8.8")
                     except Exception:
                         pass
-                if mode in ("v2raydns", "sshslowdns", "orange_fast3") or cfg.get("protocol") == "ssh" or cfg.get("isp") == "mtn":
+                if mode in ("v2raydns", "sshslowdns", "orange_fast3", "orange_fast4") or cfg["protocol"] == "ssh" or cfg["isp"] == "mtn":
                     entry["nameserver"] = cfg["nameserver"] or ""
                     entry["slowdns_pubkey"] = cfg["slowdns_pubkey"] or ""
                     entry["ssh_user"] = cfg["ssh_user"] or ""
@@ -472,26 +479,6 @@ class APIHandler(BaseHTTPRequestHandler):
                 total_up += 0  # TODO: séparer up/down
                 total_down += used
             return self._send({"success": True, "users": users, "total_up": total_up, "total_down": total_down})
-
-        if path == "/admin/api/crash-reports":
-            # Liste les rapports de crash pour l'admin (filtre optionnel ?type=...)
-            conn = get_db()
-            q = """
-                SELECT id, uuid, platform, app_version, android_version,
-                       device_model, crash_type, crash_message, stack_trace,
-                       thread_name, timestamp, created_at
-                FROM crash_reports
-            """
-            params = []
-            ct = parse_qs(parsed.query).get("type", [None])[0]
-            if ct:
-                q += " WHERE crash_type = ?"
-                params.append(ct)
-            q += " ORDER BY id DESC LIMIT 500"
-            rows = conn.execute(q, params).fetchall()
-            conn.close()
-            reports = [dict(r) for r in rows]
-            return self._send({"success": True, "reports": reports, "count": len(reports)})
 
         return self._send({"error": "Not found"}, 404)
 
@@ -623,36 +610,34 @@ class APIHandler(BaseHTTPRequestHandler):
             return self._send({"success": True})
 
         if path == "/api/v1/crash/report":
-            # Recevoir un rapport de crash/déconnexion/erreur depuis un client
-            # (Go manager ou app Android). Pas d'auth requise : un client en
-            # détresse doit pouvoir envoyer son rapport même si sa session
-            # est invalide.
+            # Recevoir un rapport de crash depuis l'app Android ou le backend Go
+            # Body: {uuid, platform, app_version, android_version, device_model, 
+            #        crash_type, crash_message, stack_trace, thread_name, timestamp}
             body = self._read_body()
-            try:
-                conn = get_db()
-                conn.execute("""
-                    INSERT INTO crash_reports
-                        (uuid, platform, app_version, android_version,
-                         device_model, crash_type, crash_message,
-                         stack_trace, thread_name, timestamp)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """, (
-                    str(body.get("uuid", ""))[:128],
-                    str(body.get("platform", ""))[:32],
-                    str(body.get("app_version", ""))[:32],
-                    str(body.get("android_version", ""))[:32],
-                    str(body.get("device_model", ""))[:128],
-                    str(body.get("crash_type", ""))[:32],
-                    str(body.get("crash_message", ""))[:2000],
-                    str(body.get("stack_trace", ""))[:10000],
-                    str(body.get("thread_name", ""))[:64],
-                    int(body.get("timestamp", 0) or 0),
-                ))
-                conn.commit()
-                conn.close()
-            except Exception as e:
-                return self._send({"success": False, "message": str(e)}, 500)
-            return self._send({"success": True, "message": "Crash report received"})
+            uuid = str(body.get("uuid", "")).strip()
+            platform = str(body.get("platform", "")).strip()
+            app_version = str(body.get("app_version", "")).strip()
+            android_version = str(body.get("android_version", "")).strip()
+            device_model = str(body.get("device_model", "")).strip()
+            crash_type = str(body.get("crash_type", "")).strip()
+            crash_message = str(body.get("crash_message", "")).strip()
+            stack_trace = str(body.get("stack_trace", "")).strip()
+            thread_name = str(body.get("thread_name", "")).strip()
+            timestamp = int(body.get("timestamp", 0))
+            
+            if not uuid or not platform or not crash_type or not crash_message or timestamp == 0:
+                return self._send({"success": False, "message": "Missing required fields"}, 400)
+            
+            conn = get_db()
+            conn.execute("""
+                INSERT INTO crash_reports (uuid, platform, app_version, android_version, device_model,
+                    crash_type, crash_message, stack_trace, thread_name, timestamp)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (uuid, platform, app_version, android_version, device_model,
+                  crash_type, crash_message, stack_trace, thread_name, timestamp))
+            conn.commit()
+            conn.close()
+            return self._send({"success": True})
 
         return self._send({"error": "Not found"}, 404)
 
