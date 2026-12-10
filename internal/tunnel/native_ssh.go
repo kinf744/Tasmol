@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"io"
+	"math/rand/v2"
 	"net"
 	"os/exec"
 	"regexp"
@@ -75,7 +76,7 @@ func wrapSSHConn(cfg *config.TunnelConfig, conn net.Conn, addr string) (net.Conn
 const defaultPayloadUA = "Mozilla/5.0 (Linux; Android 13; SM-S901B) AppleWebKit/537.36 " +
 	"(KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
 
-func sshDial(cfg *config.TunnelConfig, addr string) (*ssh.Client, dialFunc, error) {
+func sshDial(cfg *config.TunnelConfig, addr string) (*ssh.Client, dialFunc, net.Conn, error) {
 	hasPass := cfg.Auth.Password != ""
 	hasKey := strings.TrimSpace(cfg.Auth.PrivateKey) != ""
 	hasPhrase := cfg.Auth.Passphrase != ""
@@ -117,7 +118,7 @@ func sshDial(cfg *config.TunnelConfig, addr string) (*ssh.Client, dialFunc, erro
 	if len(auth) == 0 {
 		sshDiagError("auth", fmt.Errorf("no auth method (need auth.password or auth.private_key)"),
 			"renseignez le mot de passe ou collez une cle privee dans Authentication")
-		return nil, nil, fmt.Errorf("ssh: no auth method (need auth.password or auth.private_key)")
+		return nil, nil, nil, fmt.Errorf("ssh: no auth method (need auth.password or auth.private_key)")
 	}
 	sshStep("auth methods: password=%v private_key=%v", hasPass, hasKey)
 
@@ -140,6 +141,8 @@ func sshDial(cfg *config.TunnelConfig, addr string) (*ssh.Client, dialFunc, erro
 
 	var client *ssh.Client
 	var dialFn dialFunc
+	var rawConn net.Conn
+	var err error
 	if strings.TrimSpace(cfg.SSH.Proxy) != "" {
 		Journalf("ssh", "hop via HTTP proxy %s", cfg.SSH.Proxy)
 		sshStep("step 1/3 proxy CONNECT via %s", cfg.SSH.Proxy)
@@ -147,31 +150,35 @@ func sshDial(cfg *config.TunnelConfig, addr string) (*ssh.Client, dialFunc, erro
 		if err != nil {
 			sshDiagError("proxy CONNECT", err,
 				"le proxy doit repondre 200/101 ; verifiez ip:port, identifiants et payload")
-			return nil, nil, fmt.Errorf("ssh proxy hop: %w", err)
+			return nil, nil, nil, fmt.Errorf("ssh proxy hop: %w", err)
 		}
 		sshStep("proxy CONNECT established, wrapping transport")
+		rawConn = conn
 		if conn, err = wrapSSHConn(cfg, conn, addr); err != nil {
 			sshDiagError("tls wrap", err, "mode SSH-TLS : la cible doit parler TLS sur ce port")
-			return nil, nil, err
+			rawConn.Close()
+			return nil, nil, nil, err
 		}
 		sshStep("step 2/3 ssh handshake over proxy")
 		c, chans, reqs, err := ssh.NewClientConn(conn, addr, sshCfg)
 		if err != nil {
 			sshDiagError("ssh handshake via proxy", err, sshDialHints(cfg, err))
 			conn.Close()
-			return nil, nil, err
+			rawConn.Close()
+			return nil, nil, nil, err
 		}
 		Tracef("[ssh] handshake OK via proxy")
 		sshStep("step 3/3 ssh session established (via proxy)")
 		client = ssh.NewClient(c, chans, reqs)
+		return client, dialFn, rawConn, nil
 	} else {
 		Tracef("[ssh] direct dial %s ...", addr)
 		sshStep("step 1/3 tcp connect %s", addr)
-		rawConn, err := net.DialTimeout("tcp", addr, 15*time.Second)
+		rawConn, err = net.DialTimeout("tcp", addr, 15*time.Second)
 		if err != nil {
 			sshDiagError("tcp connect", err,
 				"port incorrect, serveur arrete, ou port bloque par l'operateur")
-			return nil, nil, fmt.Errorf("ssh dial: %w", err)
+			return nil, nil, nil, fmt.Errorf("ssh dial: %w", err)
 		}
 		sshStep("tcp connected (%s -> %s)", rawConn.LocalAddr(), rawConn.RemoteAddr())
 
@@ -191,7 +198,7 @@ func sshDial(cfg *config.TunnelConfig, addr string) (*ssh.Client, dialFunc, erro
 			phost, pport, perr := splitProxyAddr(addr)
 			if perr != nil {
 				sshDiagError("bad proxy addr", perr, "")
-				return nil, nil, fmt.Errorf("bad proxy addr: %w", perr)
+				return nil, nil, nil, fmt.Errorf("bad proxy addr: %w", perr)
 			}
 			rendered := renderPayload(p, phost, pport, "", "")
 			Journalf("ssh", "payload envoye: %s", rendered)
@@ -199,7 +206,7 @@ func sshDial(cfg *config.TunnelConfig, addr string) (*ssh.Client, dialFunc, erro
 				sshDiagError("payload send", err,
 					"impossible d'envoyer le payload HTTP sur la connexion TCP")
 				rawConn.Close()
-				return nil, nil, fmt.Errorf("ssh payload send: %w", err)
+				return nil, nil, nil, fmt.Errorf("ssh payload send: %w", err)
 			}
 			Journalf("ssh", "payload envoye avec succes (%d bytes)", len(rendered))
 
@@ -261,7 +268,7 @@ func sshDial(cfg *config.TunnelConfig, addr string) (*ssh.Client, dialFunc, erro
 				sshDiagError("server version read", fmt.Errorf("no SSH banner found after HTTP response (last err: %v)", lastBannerErr),
 					"le serveur n'a pas repondu avec une version SSH après le payload HTTP")
 				rawConn.Close()
-				return nil, nil, fmt.Errorf("ssh server version read: no SSH banner after HTTP")
+				return nil, nil, nil, fmt.Errorf("ssh server version read: no SSH banner after HTTP")
 			}
 			Journalf("ssh", "banniere SSH trouvee: %s", serverVersion)
 
@@ -277,7 +284,8 @@ func sshDial(cfg *config.TunnelConfig, addr string) (*ssh.Client, dialFunc, erro
 			conn, err = wrapSSHConn(cfg, conn, addr)
 			if err != nil {
 				sshDiagError("tls wrap", err, "mode SSH-TLS : la cible doit parler TLS sur ce port")
-				return nil, nil, err
+				rawConn.Close()
+				return nil, nil, nil, err
 			}
 			sshStep("step 2/3 ssh handshake")
 			Journalf("ssh", "appel ssh.NewClientConn (envoi version client, echange de clés, auth)")
@@ -285,7 +293,8 @@ func sshDial(cfg *config.TunnelConfig, addr string) (*ssh.Client, dialFunc, erro
 			if err != nil {
 				sshDiagError("ssh handshake", err, sshDialHints(cfg, err))
 				conn.Close()
-				return nil, nil, err
+				rawConn.Close()
+				return nil, nil, nil, err
 			}
 			Tracef("[ssh] handshake OK")
 			sshStep("step 3/3 ssh session established")
@@ -296,7 +305,8 @@ func sshDial(cfg *config.TunnelConfig, addr string) (*ssh.Client, dialFunc, erro
 			conn, err = wrapSSHConn(cfg, rawConn, addr)
 			if err != nil {
 				sshDiagError("tls wrap", err, "mode SSH-TLS : la cible doit parler TLS sur ce port")
-				return nil, nil, err
+				rawConn.Close()
+				return nil, nil, nil, err
 			}
 			sshStep("step 2/3 ssh handshake")
 			Journalf("ssh", "appel ssh.NewClientConn (envoi version client, echange de clés, auth)")
@@ -304,7 +314,8 @@ func sshDial(cfg *config.TunnelConfig, addr string) (*ssh.Client, dialFunc, erro
 			if err != nil {
 				sshDiagError("ssh handshake", err, sshDialHints(cfg, err))
 				conn.Close()
-				return nil, nil, err
+				rawConn.Close()
+				return nil, nil, nil, err
 			}
 			Tracef("[ssh] handshake OK")
 			sshStep("step 3/3 ssh session established")
@@ -324,7 +335,7 @@ func sshDial(cfg *config.TunnelConfig, addr string) (*ssh.Client, dialFunc, erro
 			logServerMessage(client)
 		}
 		}
-	return client, dialFn, nil
+	return client, dialFn, rawConn, nil
 }
 
 
@@ -451,6 +462,12 @@ func renderPayload(tpl, host, port, proxyHost, proxyPort string) string {
 	// avec une ancienne session encore ouverte.
 	p = strings.ReplaceAll(p, "[nonce]", strconv.FormatInt(time.Now().UnixNano(), 10))
 	p = strings.ReplaceAll(p, "[ts]", strconv.FormatInt(time.Now().Unix(), 10))
+
+	// Tokens aleatoires : generent des valeurs differentes a chaque appel
+	// pour rendre le payload HTTP unique et eviter que le serveur sshws
+	// ne corréle avec une ancienne session.
+	p = strings.ReplaceAll(p, "[rand_uuid]", strconv.FormatInt(rand.Int64(), 10))
+	p = strings.ReplaceAll(p, "[rand_header]", "X-Request-ID: "+strconv.FormatInt(rand.Int64(), 10))
 
 	p = strings.ReplaceAll(p, "\\r\\n", "\r\n")
 	p = strings.ReplaceAll(p, "\\r", "\r")
@@ -804,6 +821,7 @@ type NativeSSHTunnel struct {
 	client    *ssh.Client
 	dialFn    dialFunc
 	ln        net.Listener
+	rawConn   net.Conn
 	ctx       context.Context
 	cancel    context.CancelFunc
 	startTime time.Time
@@ -883,21 +901,28 @@ func (t *NativeSSHTunnel) Start(ctx context.Context) error {
 	)
 	for attempt := 1; attempt <= 3; attempt++ {
 		if attempt > 1 {
-			backoff := time.Duration(attempt-1) * 2 * time.Second
+			base := time.Duration(attempt) * 5 * time.Second
+			jitter := time.Duration(rand.IntN(2000)) * time.Millisecond
+			backoff := base + jitter
 			Infof("ssh", "reconnexion tentative %d/3 apres %v", attempt, backoff)
 			time.Sleep(backoff)
 		}
 		var c *ssh.Client
 		var d dialFunc
-		c, d, sshErr = sshDial(t.config, net.JoinHostPort(t.config.Server.Host, strconv.Itoa(port)))
+		var r net.Conn
+		c, d, r, sshErr = sshDial(t.config, net.JoinHostPort(t.config.Server.Host, strconv.Itoa(port)))
 		if sshErr == nil {
 			client = c
 			dialFn = d
+			t.rawConn = r
 			break
 		}
 		Errorf("ssh", "sshDial tentative %d/3: %v", attempt, sshErr)
 		if c != nil {
 			c.Close()
+		}
+		if r != nil {
+			r.Close()
 		}
 	}
 	if sshErr != nil {
@@ -976,6 +1001,12 @@ func (t *NativeSSHTunnel) Stop(ctx context.Context) error {
 	}
 	if t.client != nil {
 		t.client.Close()
+	}
+	if t.rawConn != nil {
+		// Fermer explicitement la connexion TCP brute pour forcer le serveur
+		// sshws a detecter la deconnexion immediatement et liberer la session.
+		t.rawConn.Close()
+		t.rawConn = nil
 	}
 	ClearLiveSocksAddr(t.config.ID)
 	t.lastStop = time.Now()
@@ -1133,7 +1164,7 @@ func (t *NativeSSHSlowDNSTunnel) Start(ctx context.Context) error {
 	t.slowdnscmd = dnsttCmd
 	Tracef("[ssh-slowdns] phase 2/2: ssh dial through 127.0.0.1:%d", fwdPort)
 	Connf("ssh", "SlowDNS phase 2/2 : handshake SSH via le forward DNS")
-	sshClient, _, dialErr := sshDial(t.config, fmt.Sprintf("127.0.0.1:%d", fwdPort))
+	sshClient, _, _, dialErr := sshDial(t.config, fmt.Sprintf("127.0.0.1:%d", fwdPort))
 	if dialErr != nil {
 		sshDiagError("ssh over SlowDNS", dialErr, sshDialHints(t.config, dialErr))
 		t.slowdnscmd.Process.Kill()

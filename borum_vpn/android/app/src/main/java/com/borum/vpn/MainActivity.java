@@ -408,7 +408,7 @@ public class MainActivity extends AppCompatActivity {
             if (id != null && !id.isEmpty()) {
                 requestVpnPermission(id);
             }
-        }, 1200);
+        }, 3000);
     }
 
     public void pickTunnelAndConnect() {
