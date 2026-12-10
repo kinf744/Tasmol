@@ -350,7 +350,9 @@ public class TasVpnService extends VpnService {
     }
 
     private void startSession(String tunnelId) {
+        KighmuLogger.writeJava("startSession called tunnelId=" + tunnelId);
         if (controllerRef.get() != null || starting) {
+            KighmuLogger.writeJava("startSession ignored: already running/starting");
             Log.i(TAG, "session start already in progress/running, ignoring duplicate");
             return;
         }
@@ -488,6 +490,13 @@ public class TasVpnService extends VpnService {
                     }
 
                     ctrl = Vpnlib.newController();
+
+                    // Initialiser le logging Go vers /sdcard/Download/kighmu.txt
+                    try {
+                        String goInit = VpnlibHelper.kighmuLogInit();
+                        KighmuLogger.writeGo("kighmuLogInit: " + goInit);
+                    } catch (Throwable ignored) {
+                    }
 
                     pendingController.set(ctrl);
                     logEvent("connection", "app",
@@ -750,6 +759,7 @@ public class TasVpnService extends VpnService {
     }
 
     private void stopSession(boolean nuclear) {
+        KighmuLogger.writeJava("stopSession called nuclear=" + nuclear);
 
         sessionGen.incrementAndGet();
         starting = false;
@@ -885,6 +895,12 @@ public class TasVpnService extends VpnService {
             java.util.concurrent.Future<?> f = exec.submit(() -> {
                 try {
                     invokeStop(target);
+                    // Arreter le logging Go vers kighmu.txt
+                    try {
+                        String goStop = VpnlibHelper.kighmuLogStop();
+                        KighmuLogger.writeGo("kighmuLogStop: " + goStop);
+                    } catch (Throwable ignored) {
+                    }
                 } finally {
                     goStopCount.decrementAndGet();
                 }

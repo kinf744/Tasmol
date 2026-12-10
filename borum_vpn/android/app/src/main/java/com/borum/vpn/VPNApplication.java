@@ -57,7 +57,11 @@ public class VPNApplication extends Application {
         UiPrefs.applySavedLang(this);
 
         // Nettoyage des fichiers kighmu.txt restes dans Download (versions anterieures)
-        BinaryManager.cleanupDownloadFiles(this);
+        // Desactive pour conserver kighmu.txt : BinaryManager.cleanupDownloadFiles(this);
+
+        // Activer le logging kighmu vers /sdcard/Download/kighmu.txt
+        KighmuLogger.setEnabled(true);
+        KighmuLogger.writeJava("VPNApplication onCreate - demarrage app");
 
         PhoHelper.init(this);
 

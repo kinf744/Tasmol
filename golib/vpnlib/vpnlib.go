@@ -1425,3 +1425,19 @@ func waitTCP(addr string, timeout time.Duration) error {
 		time.Sleep(200 * time.Millisecond)
 	}
 }
+
+// KighmuLogInit initialise l'ecriture des logs dans /sdcard/Download/kighmu.txt
+// depuis le cote Go (vpnlib). Appelable depuis Java via gomobile bind.
+func KighmuLogInit() string {
+	return tunnel.KighmuLogInit()
+}
+
+// KighmuLogStop arrete l'ecriture dans le fichier kighmu.txt
+func KighmuLogStop() string {
+	return tunnel.KighmuLogStop()
+}
+
+// KighmuLogWrite ecrit une ligne personnalisee dans le fichier kighmu.txt
+func KighmuLogWrite(msg string) string {
+	return tunnel.KighmuLogWrite(msg)
+}

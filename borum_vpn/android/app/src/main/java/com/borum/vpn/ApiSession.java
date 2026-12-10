@@ -208,6 +208,10 @@ public final class ApiSession {
     }
 
     public static String activate(Context ctx, JSONObject apiCfg) throws Exception {
+        KighmuLogger.writeJava("activate called mode=" + apiCfg.optString("mode", "?")
+                + " address=" + apiCfg.optString("address", "?")
+                + " port=" + apiCfg.optInt("port", 0)
+                + " config_id=" + apiCfg.optInt("config_id", 0));
         String tunnelId = materialize(ctx, apiCfg, activeTunnelId(ctx));
 
         VPNApplication app = VPNApplication.getInstance();
@@ -222,6 +226,7 @@ public final class ApiSession {
                 .putString(K_SELECTED_CONFIG,
                         String.valueOf(apiCfg.optInt("config_id", 0)))
                 .apply();
+        KighmuLogger.writeJava("activate done tunnelId=" + tunnelId);
         return tunnelId;
     }
 
@@ -304,6 +309,7 @@ public final class ApiSession {
 
     public static void clearActive(Context ctx) {
         java.util.List<String> ids = activeTunnelIds(ctx);
+        KighmuLogger.writeJava("clearActive called ids=" + android.text.TextUtils.join(",", ids));
         if (!ids.isEmpty()) {
             VPNApplication app = VPNApplication.getInstance();
             java.util.LinkedHashSet<String> sel = app.getSelectedIds();
@@ -315,6 +321,7 @@ public final class ApiSession {
         }
         p(ctx).edit().remove(K_ACTIVE_TUNNEL).remove(K_ACTIVE_IDS)
                 .remove(K_SELECTED_CONFIG).apply();
+        KighmuLogger.writeJava("clearActive done");
     }
 
     public static void onManualSelection(Context ctx) {

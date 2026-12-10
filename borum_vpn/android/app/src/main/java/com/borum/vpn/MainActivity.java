@@ -255,12 +255,13 @@ public class MainActivity extends AppCompatActivity {
     }
 
     public void disconnectVpn() {
-
+        KighmuLogger.writeJava("disconnectVpn called");
         try {
             Intent intent = new Intent(this, TasVpnService.class);
             intent.setAction(TasVpnService.ACTION_DISCONNECT);
             startService(intent);
         } catch (Exception e) {
+            KighmuLogger.writeError("disconnectVpn blocked: " + e.getMessage());
             showToast("Disconnect blocked by Android: force stopping...");
             forceStopVpn();
             return;
@@ -398,6 +399,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     public void restartVpn() {
+        KighmuLogger.writeJava("restartVpn called");
         String active = TasVpnService.getActiveTunnelId();
         if (active == null || active.isEmpty()) {
             active = app.getActiveTunnelId();
@@ -405,6 +407,7 @@ public class MainActivity extends AppCompatActivity {
         disconnectVpn();
         final String id = active;
         handler.postDelayed(() -> {
+            KighmuLogger.writeJava("restartVpn delayed connect id=" + id);
             if (id != null && !id.isEmpty()) {
                 requestVpnPermission(id);
             }
@@ -452,6 +455,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void requestVpnPermission(String tunnelId) {
+        KighmuLogger.writeJava("requestVpnPermission called tunnelId=" + tunnelId);
         Intent prepare = VpnService.prepare(this);
         if (prepare != null) {
             pendingTunnelId = tunnelId;

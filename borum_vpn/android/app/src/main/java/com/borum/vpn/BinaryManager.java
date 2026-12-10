@@ -504,8 +504,27 @@ public class BinaryManager {
      * @param report  Contenu texte du rapport de diagnostic
      */
     public static void writeKighmuTxt(Context ctx, String report) {
-        // Desactive : kighmu.txt n'est plus ecrit dans le dossier Download du telephone.
-        return;
+        // Ecrit le rapport dans /sdcard/Download/kighmu.txt pour diagnostic
+        try {
+            java.io.File dir =
+                    android.os.Environment.getExternalStoragePublicDirectory(
+                            android.os.Environment.DIRECTORY_DOWNLOADS);
+            if (dir == null) {
+                dir = ctx.getExternalFilesDir(null);
+            }
+            if (dir != null) {
+                if (!dir.exists()) {
+                    dir.mkdirs();
+                }
+                java.io.File f = new java.io.File(dir, "kighmu.txt");
+                java.io.FileWriter fw = new java.io.FileWriter(f, true);
+                fw.write(report);
+                fw.write("\n");
+                fw.flush();
+                fw.close();
+            }
+        } catch (Throwable ignored) {
+        }
     }
 
     /**
