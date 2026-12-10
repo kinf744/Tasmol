@@ -852,7 +852,7 @@ func (t *NativeSSHTunnel) Start(ctx context.Context) error {
 	// HTTP sur une connexion encore liee a l'ancienne session.
 	if !t.lastStop.IsZero() {
 		elapsed := time.Since(t.lastStop)
-		cooldown := 15 * time.Second
+		cooldown := 8 * time.Second
 		if elapsed < cooldown {
 			wait := cooldown - elapsed
 			Infof("ssh", "cooldown actif : attente de %v avant nouvelle connexion", wait)
