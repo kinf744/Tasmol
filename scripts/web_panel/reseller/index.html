@@ -300,12 +300,12 @@
 
         async function loadDashboard() {
             try {
-                const res = await fetch('/api/vpn_configs');
+                const res = await fetch('/reseller/api/clients');
                 const data = await res.json();
-                const configs = data.configs || [];
-                document.getElementById('stat-clients').textContent = configs.length;
+                const clients = data.clients || [];
+                document.getElementById('stat-clients').textContent = clients.length;
                 document.getElementById('stat-quota').textContent = 'Illimité';
-                document.getElementById('stat-configs').textContent = configs.length;
+                document.getElementById('stat-configs').textContent = clients.length;
                 document.getElementById('stat-duree').textContent = '30 jours';
             } catch (e) {
                 console.error(e);
@@ -315,28 +315,28 @@
 
         async function loadClientsTable() {
             try {
-                const res = await fetch('/api/vpn_configs');
+                const res = await fetch('/reseller/api/clients');
                 const data = await res.json();
-                const configs = data.configs || [];
+                const clients = data.clients || [];
                 
                 const tbody = document.getElementById('clients-table-body');
                 const tbody2 = document.getElementById('clients-table-body-2');
                 
-                if (configs.length === 0) {
+                if (clients.length === 0) {
                     tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-8 text-center text-slate-400">Aucun client</td></tr>';
                     tbody2.innerHTML = '<tr><td colspan="6" class="px-4 py-8 text-center text-slate-400">Aucun client</td></tr>';
                     return;
                 }
                 
                 let html = '';
-                configs.forEach(c => {
+                clients.forEach(c => {
                     html += `
                         <tr class="hover:bg-slate-50/50">
                             <td class="px-4 py-3 font-mono text-xs text-slate-500">#${c.id}</td>
-                            <td class="px-4 py-3 font-medium text-slate-700">${c.ssh_user || 'N/A'}</td>
+                            <td class="px-4 py-3 font-medium text-slate-700">${c.client_name || c.ssh_user || 'N/A'}</td>
                             <td class="px-4 py-3 font-medium text-slate-700">${c.server_address || 'N/A'}</td>
                             <td class="px-4 py-3 font-mono text-sm text-slate-600">${c.server_port || '80'}</td>
-                            <td class="px-4 py-3"><span class="badge badge-green">Actif</span></td>
+                            <td class="px-4 py-3"><span class="badge badge-green">${c.status || 'Actif'}</span></td>
                             <td class="px-4 py-3"><button class="btn-danger text-xs px-2 py-1">Supprimer</button></td>
                         </tr>
                     `;
@@ -354,13 +354,46 @@
 
         document.getElementById('createAccountForm').addEventListener('submit', async (e) => {
             e.preventDefault();
-            const user = document.getElementById('client-user').value;
-            const pass = document.getElementById('client-pass').value;
+            const btn = e.target.querySelector('button[type="submit"]');
+            const originalText = btn.textContent;
+            btn.textContent = 'Création...';
+            btn.disabled = true;
+            
+            const client_name = document.getElementById('client-name').value;
+            const ssh_user = document.getElementById('client-user').value;
+            const ssh_pass = document.getElementById('client-pass').value;
             const path = document.getElementById('client-path').value;
             const payload = document.getElementById('client-payload').value;
             
-            alert('Fonctionnalité de création à connecter à l\'API');
-            showSection('clients');
+            try {
+                const res = await fetch('/api/reseller/create-vpn-config', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        client_name: client_name,
+                        ssh_user: ssh_user,
+                        ssh_pass: ssh_pass,
+                        ssh_payload: payload,
+                        path: path,
+                        server_address: '52.85.193.74',
+                        server_port: 80
+                    })
+                });
+                const data = await res.json();
+                if (data.ok) {
+                    alert('Compte client créé avec succès !');
+                    document.getElementById('createAccountForm').reset();
+                    showSection('clients');
+                    loadClientsTable();
+                } else {
+                    alert('Erreur : ' + (data.error || 'inconnue'));
+                }
+            } catch (err) {
+                alert('Erreur réseau : ' + err.message);
+            } finally {
+                btn.textContent = originalText;
+                btn.disabled = false;
+            }
         });
 
         loadDashboard();

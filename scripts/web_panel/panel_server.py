@@ -173,6 +173,18 @@ def log_admin(action, target, details):
     conn.commit()
     conn.close()
 
+def get_reseller_id_by_username(username):
+    """Retourne l'id du reseller correspondant au username, ou None."""
+    try:
+        conn = sqlite3.connect(DB_FILE)
+        c = conn.cursor()
+        c.execute("SELECT id FROM resellers WHERE username=? AND is_active=1 LIMIT 1", (username,))
+        row = c.fetchone()
+        conn.close()
+        return row[0] if row else None
+    except Exception:
+        return None
+
 def get_session(handler):
     cookie = handler.headers.get("Cookie", "")
     for part in cookie.split(";"):
@@ -463,26 +475,43 @@ class PanelHandler(BaseHTTPRequestHandler):
             session = require_session(self, "reseller")
             if not session:
                 return
-            configs = get_stivaros_configs("orange_fast3")
-            send_json(self, {"configs": configs})
+            reseller_id = session.get("reseller_id")
+            if not reseller_id:
+                send_json(self, {"configs": []})
+                return
+            conn = sqlite3.connect(DB_FILE)
+            conn.row_factory = sqlite3.Row
+            cur = conn.cursor()
+            cur.execute("""
+                SELECT rc.id, rc.client_name, rc.server_address, rc.server_port,
+                       rc.ssh_user, rc.ssh_pass, rc.ssh_payload, rc.path,
+                       rc.mode, rc.status, rc.data_used_gb, rc.expires_at, rc.created_at
+                FROM reseller_clients rc
+                WHERE rc.reseller_id=? ORDER BY rc.id DESC
+            """, (reseller_id,))
+            rows = [dict(r) for r in cur.fetchall()]
+            conn.close()
+            send_json(self, {"configs": rows})
             return
 
         if path == "/reseller/api/clients":
             session = require_session(self, "reseller")
             if not session:
                 return
+            reseller_id = session.get("reseller_id")
+            if not reseller_id:
+                send_json(self, {"clients": []})
+                return
             conn = sqlite3.connect(DB_FILE)
             conn.row_factory = sqlite3.Row
             cur = conn.cursor()
-            # Trouver le reseller connecté
-            cur.execute("SELECT id FROM resellers WHERE is_active=1 LIMIT 1")
-            row = cur.fetchone()
-            if not row:
-                send_json(self, {"clients": []})
-                conn.close()
-                return
-            reseller_id = row[0]
-            cur.execute("SELECT * FROM reseller_clients WHERE reseller_id=? ORDER BY id DESC", (reseller_id,))
+            cur.execute("""
+                SELECT rc.id, rc.client_name, rc.server_address, rc.server_port,
+                       rc.ssh_user, rc.ssh_pass, rc.ssh_payload, rc.path,
+                       rc.mode, rc.status, rc.data_used_gb, rc.expires_at, rc.created_at
+                FROM reseller_clients rc
+                WHERE rc.reseller_id=? ORDER BY rc.id DESC
+            """, (reseller_id,))
             clients = [dict(r) for r in cur.fetchall()]
             conn.close()
             send_json(self, {"clients": clients})
@@ -509,7 +538,12 @@ class PanelHandler(BaseHTTPRequestHandler):
             user = USERS.get(username)
             if user and user["password_hash"] == pwd_hash:
                 sid = uuid.uuid4().hex
-                SESSIONS[sid] = {"user": username, "role": user["role"], "expires": datetime.now() + timedelta(days=7)}
+                session_data = {"user": username, "role": user["role"], "expires": datetime.now() + timedelta(days=7)}
+                if user["role"] == "reseller":
+                    rid = get_reseller_id_by_username(username)
+                    if rid is not None:
+                        session_data["reseller_id"] = rid
+                SESSIONS[sid] = session_data
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json")
                 self.send_header("Set-Cookie", f"session={sid}; Path=/; HttpOnly; Max-Age=604800")
@@ -1023,28 +1057,25 @@ class PanelHandler(BaseHTTPRequestHandler):
             ssh_pass = data.get("ssh_pass", "")
             ssh_payload = data.get("ssh_payload", "")
             path = data.get("path", "/tieme")
-            server_address = data.get("server_address", "99.86.91.72")
+            server_address = data.get("server_address", "99.85.193.74")
             server_port = int(data.get("server_port", 80))
             if not ssh_user or not ssh_pass:
                 send_json(self, {"ok": False, "error": "ssh_user et ssh_pass requis"}, 400)
                 return
+            reseller_id = session.get("reseller_id")
+            if not reseller_id:
+                send_json(self, {"ok": False, "error": "Reseller non identifié"}, 400)
+                return
             conn = sqlite3.connect(DB_FILE)
             c = conn.cursor()
-            c.execute("SELECT id FROM resellers WHERE is_active=1 LIMIT 1")
-            row = c.fetchone()
-            if not row:
-                conn.close()
-                send_json(self, {"ok": False, "error": "Aucun revendeur trouvé"}, 400)
-                return
-            reseller_id = row[0]
-            ok = add_stivaros_config(server_address, server_port, ssh_user, ssh_pass, ssh_payload, path)
+            ok = add_stivaros_config(server_address, server_port, ssh_user, ssh_pass, ssh_payload, path, user_id=reseller_id)
             if ok:
                 c.execute("SELECT id FROM vpn_configs WHERE ssh_user=? AND server_address=? ORDER BY id DESC LIMIT 1", (ssh_user, server_address))
                 cfg_row = c.fetchone()
                 config_id = cfg_row[0] if cfg_row else None
                 c.execute("""
                     INSERT INTO reseller_clients (reseller_id, client_name, config_id, server_address, server_port, ssh_user, ssh_pass, ssh_payload, path, mode, status)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'orange_fast3', 'active')
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'orange_vip', 'active')
                 """, (reseller_id, username or ssh_user, config_id, server_address, server_port, ssh_user, ssh_pass, ssh_payload, path))
                 conn.commit()
                 conn.close()
@@ -1095,16 +1126,17 @@ def get_orange_host(mode):
             return f.read().strip()
     return None
 
-def add_stivaros_config(server_address, server_port, ssh_user, ssh_pass, ssh_payload, path, user_id=None, label=None, mode='orange_fast3'):
+def add_stivaros_config(server_address, server_port, ssh_user, ssh_pass, ssh_payload, path, user_id=None, label=None, mode='orange_vip'):
     if not os.path.exists(STIVAROS_DB):
         return False
+    m = ORANGE_MODES.get(mode, ORANGE_MODES["orange_vip"])
     conn = sqlite3.connect(STIVAROS_DB)
     c = conn.cursor()
     try:
         c.execute("""
             INSERT INTO vpn_configs (user_id, server_address, server_port, protocol, transport, tls, sni, host, isp, mode, flow, tier, xray_uuid, path, ssh_user, ssh_pass, ssh_payload)
-            VALUES (?, ?, ?, 'ssh', 'tcp', 0, ?, ?, 'orange_fast3', 'orange_fast3', '', '0', 'aaaa0000-1111-4222-8333-444455556667', ?, ?, ?, ?)
-        """, (user_id or 1, server_address, server_port, server_address, server_address, path, ssh_user, ssh_pass, ssh_payload))
+            VALUES (?, ?, ?, 'ssh', 'tcp', 0, ?, ?, ?, ?, '', '0', ?, ?, ?, ?, ?)
+        """, (user_id if user_id else 1, server_address, server_port, server_address, server_address, mode, mode, m["tier"], m["uuid"], path, ssh_user, ssh_pass, ssh_payload))
         conn.commit()
         conn.close()
         return True
