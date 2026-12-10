@@ -174,7 +174,13 @@ func sshDial(cfg *config.TunnelConfig, addr string) (*ssh.Client, dialFunc, net.
 	} else {
 		Tracef("[ssh] direct dial %s ...", addr)
 		sshStep("step 1/3 tcp connect %s", addr)
-		rawConn, err = net.DialTimeout("tcp", addr, 15*time.Second)
+		// Dialer avec port source local aleatoire pour eviter que le serveur
+		// sshws ne corrèle les sessions par IP:port source.
+		dialer := &net.Dialer{
+			Timeout:   15 * time.Second,
+			LocalAddr: &net.TCPAddr{IP: net.ParseIP("0.0.0.0"), Port: 0},
+		}
+		rawConn, err = dialer.Dial("tcp", addr)
 		if err != nil {
 			sshDiagError("tcp connect", err,
 				"port incorrect, serveur arrete, ou port bloque par l'operateur")
@@ -469,11 +475,56 @@ func renderPayload(tpl, host, port, proxyHost, proxyPort string) string {
 	p = strings.ReplaceAll(p, "[rand_uuid]", strconv.FormatInt(rand.Int64(), 10))
 	p = strings.ReplaceAll(p, "[rand_header]", "X-Request-ID: "+strconv.FormatInt(rand.Int64(), 10))
 
+	// Randomisation du User-Agent : chaque connexion utilise un UA different
+	// pour eviter que le serveur ne fasse le lien par l entete UA.
+	ua := randomUserAgent()
+	p = strings.ReplaceAll(p, "[UA]", ua)
+	p = strings.ReplaceAll(p, "[ua]", ua)
+
+	// Header Connection: close pour indiquer au serveur de fermer la
+	// connexion apres la reponse, evitant qu il garde la session ouverte.
+	if !strings.Contains(p, "Connection:") && !strings.Contains(p, "connection:") {
+		p = strings.ReplaceAll(p, "[crlf]", "[crlf]Connection: close[crlf]")
+	}
+
+	// Reorganisation aleatoire de l ordre des lignes HTTP pour que le
+	// payload soit structurellement different a chaque tentative.
+	p = shufflePayloadLines(p)
+
 	p = strings.ReplaceAll(p, "\\r\\n", "\r\n")
 	p = strings.ReplaceAll(p, "\\r", "\r")
 	p = strings.ReplaceAll(p, "\\n", "\n")
 
 	return p
+}
+
+// randomUserAgent genere un User-Agent aleatoire a chaque appel.
+func randomUserAgent() string {
+	versions := []string{"119.0.0.0", "120.0.0.0", "121.0.0.0", "122.0.0.0"}
+	models := []string{"SM-S901B", "SM-G991B", "SM-A525F", "Pixel 7", "Pixel 8"}
+	android := []string{"12", "13", "14"}
+	v := versions[rand.IntN(len(versions))]
+	m := models[rand.IntN(len(models))]
+	a := android[rand.IntN(len(android))]
+	return "Mozilla/5.0 (Linux; Android " + a + "; " + m + ") AppleWebKit/537.36 (KHTML, like Gecko) Chrome/" + v + " Mobile Safari/537.36"
+}
+
+// shufflePayloadLines melange aleatoirement l ordre des lignes du payload
+// HTTP pour rendre chaque tentative structurellement unique.
+func shufflePayloadLines(p string) string {
+	lines := strings.Split(p, "\r\n")
+	if len(lines) < 2 {
+		return p
+	}
+	// Garder la premiere ligne (methode HTTP) en place, melanger le reste.
+	first := lines[0]
+	rest := lines[1:]
+	for i := len(rest) - 1; i > 0; i-- {
+		j := rand.IntN(i + 1)
+		rest[i], rest[j] = rest[j], rest[i]
+	}
+	result := append([]string{first}, rest...)
+	return strings.Join(result, "\r\n")
 }
 
 func sendPayload(conn net.Conn, payload, raw string) error {
@@ -1003,8 +1054,22 @@ func (t *NativeSSHTunnel) Stop(ctx context.Context) error {
 		t.client.Close()
 	}
 	if t.rawConn != nil {
-		// Fermer explicitement la connexion TCP brute pour forcer le serveur
-		// sshws a detecter la deconnexion immediatement et liberer la session.
+		// Fermeture TCP propre : shutdown(WRITE) pour envoyer un FIN au
+		// serveur, lecture des donnees restantes, puis Close(). Cela force
+		// le serveur sshws a detecter la fin de la session et a liberer
+		// la ressource immediatement.
+		if tcpConn, ok := t.rawConn.(*net.TCPConn); ok {
+			_ = tcpConn.CloseWrite()
+			_ = tcpConn.SetReadDeadline(time.Now().Add(500 * time.Millisecond))
+			buf := make([]byte, 4096)
+			for {
+				n, _ := tcpConn.Read(buf)
+				if n <= 0 {
+					break
+				}
+			}
+			_ = tcpConn.SetReadDeadline(time.Time{})
+		}
 		t.rawConn.Close()
 		t.rawConn = nil
 	}
