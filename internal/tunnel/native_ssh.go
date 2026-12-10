@@ -86,9 +86,12 @@ func sshDial(cfg *config.TunnelConfig, addr string) (*ssh.Client, dialFunc, erro
 	Tracef("[ssh] dial begin addr=%s user=%q passwordSet=%v keySet=%v passphraseSet=%v proxy=%q payloadLen=%d",
 		addr, user, hasPass, hasKey, hasPhrase,
 		cfg.SSH.Proxy, len(cfg.SSH.Payload))
+	Append(fmt.Sprintf("SSH_DIAL_BEGIN addr=%s user=%q passSet=%v keySet=%v phraseSet=%v proxy=%q payloadLen=%d",
+		addr, user, hasPass, hasKey, hasPhrase, cfg.SSH.Proxy, len(cfg.SSH.Payload)))
 
 	sshStep("dial start protocol=%s target=%s user=%s", sshModeName(cfg), addr, user)
 	sshResolveEndpoint(cfg.Server.Host)
+	Append(fmt.Sprintf("SSH_RESOLVE_ENDPOINT host=%s", cfg.Server.Host))
 	if sshTLSRequested(cfg) {
 		sshStep("tls requested sni=%q version=%s",
 			strings.TrimSpace(cfg.Server.SNI), advStr(cfg.Advanced, "ssh_tls_version", "default"))
@@ -169,10 +172,12 @@ func sshDial(cfg *config.TunnelConfig, addr string) (*ssh.Client, dialFunc, erro
 		sshStep("step 1/3 tcp connect %s", addr)
 		rawConn, err := net.DialTimeout("tcp", addr, 15*time.Second)
 		if err != nil {
+			Append(fmt.Sprintf("SSH_TCP_CONNECT_FAIL addr=%s err=%v", addr, err))
 			sshDiagError("tcp connect", err,
 				"port incorrect, serveur arrete, ou port bloque par l'operateur")
 			return nil, nil, fmt.Errorf("ssh dial: %w", err)
 		}
+		Append(fmt.Sprintf("SSH_TCP_CONNECT_OK addr=%s local=%s remote=%s", addr, rawConn.LocalAddr(), rawConn.RemoteAddr()))
 		sshStep("tcp connected (%s -> %s)", rawConn.LocalAddr(), rawConn.RemoteAddr())
 
 		var conn net.Conn
@@ -189,13 +194,16 @@ func sshDial(cfg *config.TunnelConfig, addr string) (*ssh.Client, dialFunc, erro
 			}
 			rendered := renderPayload(p, phost, pport, "", "")
 			Journalf("ssh", "payload envoye: %s", rendered)
+			Append(fmt.Sprintf("SSH_PAYLOAD_SEND len=%d payload=%s", len(rendered), rendered))
 			if _, err := io.WriteString(rawConn, rendered); err != nil {
+				Append(fmt.Sprintf("SSH_PAYLOAD_SEND_FAIL err=%v", err))
 				sshDiagError("payload send", err,
 					"impossible d'envoyer le payload HTTP sur la connexion TCP")
 				rawConn.Close()
 				return nil, nil, fmt.Errorf("ssh payload send: %w", err)
 			}
 			Journalf("ssh", "payload envoye avec succes (%d bytes)", len(rendered))
+			Append("SSH_PAYLOAD_SENT_OK")
 
 			// Lire toute la reponse HTTP du serveur (301, 403, 101, etc.)
 			// jusqu'a trouver la banniere SSH "SSH-2.0-...". Le serveur peut
@@ -258,6 +266,7 @@ func sshDial(cfg *config.TunnelConfig, addr string) (*ssh.Client, dialFunc, erro
 				return nil, nil, fmt.Errorf("ssh server version read: no SSH banner after HTTP")
 			}
 			Journalf("ssh", "banniere SSH trouvee: %s", serverVersion)
+			Append(fmt.Sprintf("SSH_BANNER_FOUND version=%s", serverVersion))
 
 			// Wrapper qui re-joue la version du serveur lue, puis delègue à la
 			// connexion brute. La premiere ecriture (version client) est ignoree
@@ -270,20 +279,24 @@ func sshDial(cfg *config.TunnelConfig, addr string) (*ssh.Client, dialFunc, erro
 
 			conn, err = wrapSSHConn(cfg, conn, addr)
 			if err != nil {
+				Append(fmt.Sprintf("SSH_TLS_WRAP_FAIL err=%v", err))
 				sshDiagError("tls wrap", err, "mode SSH-TLS : la cible doit parler TLS sur ce port")
 				return nil, nil, err
 			}
 			sshStep("step 2/3 ssh handshake")
-			Journalf("ssh", "appel ssh.NewClientConn (envoi version client, echange de clés, auth)")
+			Journalf("ssh", "appel ssh.NewClientConn (envoi version client, echange de cles, auth)")
 			c, chans, reqs, err := ssh.NewClientConn(conn, addr, sshCfg)
 			if err != nil {
+				Append(fmt.Sprintf("SSH_HANDSHAKE_FAIL err=%v", err))
 				sshDiagError("ssh handshake", err, sshDialHints(cfg, err))
 				conn.Close()
 				return nil, nil, err
 			}
 			Tracef("[ssh] handshake OK")
+			Append("SSH_HANDSHAKE_OK")
 			sshStep("step 3/3 ssh session established")
 			client = ssh.NewClient(c, chans, reqs)
+			Append("SSH_SESSION_ESTABLISHED")
 			Journalf("ssh", "session SSH etablie avec succes")
 		} else {
 			// Pas de payload : connexion SSH directe classique.
@@ -825,6 +838,8 @@ func (t *NativeSSHTunnel) Start(ctx context.Context) error {
 	defer t.mu.Unlock()
 
 	Tracef("[ssh] Start() begin status=%s name=%q id=%s", t.status, t.config.Name, t.config.ID)
+	Append(fmt.Sprintf("SSH_TUNNEL_START name=%q id=%s host=%s port=%d mode=%s",
+		t.config.Name, t.config.ID, t.config.Server.Host, t.config.Server.Port, sshModeName(t.config)))
 
 	if t.status == StatusRunning {
 		Tracef("[ssh] already running, skip")
@@ -833,7 +848,10 @@ func (t *NativeSSHTunnel) Start(ctx context.Context) error {
 	logSSHProfile(t.config, "native (in-process SSH)", 0)
 	Tracef("[ssh] ssh %q@%s:%d via proxy %q",
 		hideUser(t.config, t.config.Auth.Username), t.config.Server.Host, t.config.Server.Port, t.config.SSH.Proxy)
+	Append(fmt.Sprintf("SSH_PROFILE user=%q proxy=%q tls=%v",
+		hideUser(t.config, t.config.Auth.Username), t.config.SSH.Proxy, sshTLSRequested(t.config)))
 	if t.config.Server.Host == "" || t.config.Auth.Username == "" {
+		Append("SSH_ERROR host_or_username_empty")
 		Errorf("ssh", "host or username empty")
 		return fmt.Errorf("ssh: server.host and auth.username are required")
 	}
@@ -847,11 +865,13 @@ func (t *NativeSSHTunnel) Start(ctx context.Context) error {
 	}
 	client, dialFn, err := sshDial(t.config, net.JoinHostPort(t.config.Server.Host, strconv.Itoa(port)))
 	if err != nil {
+		Append(fmt.Sprintf("SSH_DIAL_FAILED err=%v", err))
 		Errorf("ssh", "sshDial: %v", err)
 		t.status = StatusError
 		t.setError(err.Error())
 		return fmt.Errorf("ssh dial failed: %w", err)
 	}
+	Append(fmt.Sprintf("SSH_DIAL_OK client=%v dialFn=%v", client != nil, dialFn != nil))
 
 	ClearLiveSocksAddr(t.config.ID)
 	socksAddr, _, err := PickLiveSocksAddr(t.config)

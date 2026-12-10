@@ -212,6 +212,12 @@ var (
 	logPubkeyRe = regexp.MustCompile(`(-pubkey\s+)[0-9a-fA-F]{8,}`)
 )
 
+// SetKighmuLogDir definit le repertoire dans lequel kighmu.txt sera ecrit.
+// Appele depuis le code Java/Kotlin de l'application (via gomobile bind).
+func SetKighmuLogDir(dir string) {
+	tunnel.SetKighmuLogDir(dir)
+}
+
 func (c *Controller) Start(paramsJSON string) string {
 
 	if c.abort.Load() {
