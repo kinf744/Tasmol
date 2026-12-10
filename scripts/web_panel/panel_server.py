@@ -1129,6 +1129,8 @@ def get_orange_host(mode):
 def add_stivaros_config(server_address, server_port, ssh_user, ssh_pass, ssh_payload, path, user_id=None, label=None, mode='orange_vip'):
     if not os.path.exists(STIVAROS_DB):
         return False
+    if not ssh_payload:
+        ssh_payload = 'GET / HTTP/1.1[crlf]FoxNews.com[crlf]Host: m.batch.com[crlf][crlf]X / HTTP/1.1[crlf]bing.com[crlf]Host: [host][crlf][crlf]GET /tieme HTTP/1.1[crlf]Host: loi.bhumbon.com[crlf]Backend: crashlyticsreports-pa.googleapis.com[crlf]Upgrade: websocket[crlf]Connection: Upgrade[crlf]User-agent:[crlf][crlf]'
     m = ORANGE_MODES.get(mode, ORANGE_MODES["orange_vip"])
     conn = sqlite3.connect(STIVAROS_DB)
     c = conn.cursor()
