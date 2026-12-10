@@ -928,31 +928,20 @@ func (t *NativeSSHTunnel) Stop(ctx context.Context) error {
 	if t.status == StatusStopped {
 		return nil
 	}
-	Tracef("[ssh] Stop() name=%q (nuclear cleanup)", t.config.Name)
+	Tracef("[ssh] Stop() name=%q", t.config.Name)
 	logSSHStop(t.config, nil)
 	t.status = StatusStopping
-
-	// Annulation immédiate du contexte (éclate toutes les goroutines dépendantes)
 	if t.cancel != nil {
 		t.cancel()
 	}
-
-	// Fermer le listener
 	if t.ln != nil {
 		t.ln.Close()
 	}
-
-	// Fermer le client SSH : ferme toutes les sessions et canaux ouverts
 	if t.client != nil {
 		t.client.Close()
 	}
-
 	ClearLiveSocksAddr(t.config.ID)
-
-	// Nettoyage nucléaire complet : derniere arret reinitialise a zero pour
-	// eviter tout cooldown a la prochaine connexion (le serveur a bien relache
-	// toutes ses ressources).
-	t.lastStop = time.Time{}
+	t.lastStop = time.Now()
 	t.status = StatusStopped
 	return nil
 }
