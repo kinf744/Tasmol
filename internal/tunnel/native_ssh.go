@@ -937,16 +937,13 @@ func (t *NativeSSHTunnel) Stop(ctx context.Context) error {
 		t.cancel()
 	}
 
-	// Fermer le listener avec deadline courte (force l'accept à retourner)
+	// Fermer le listener
 	if t.ln != nil {
-		deadlineLn := time.Now().Add(2 * time.Second)
-		_ = t.ln.SetDeadline(deadlineLn)
 		t.ln.Close()
 	}
 
 	// Fermer le client SSH : ferme toutes les sessions et canaux ouverts
 	if t.client != nil {
-		_ = t.client.Conn.Close()
 		t.client.Close()
 	}
 
