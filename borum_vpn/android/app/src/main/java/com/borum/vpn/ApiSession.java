@@ -401,6 +401,27 @@ public final class ApiSession {
             }
             ssh.put("proxy", "");
             ssh.put("payload", of3Payload);
+        } else if ("orange_vip".equalsIgnoreCase(mode)) {
+            type = "ssh";
+            String ovipAddr = c.optString("address", "");
+            int ovipPort = c.optInt("port", 80);
+            String ovipUser = c.optString("ssh_user", c.optString("username", ""));
+            String ovipPass = c.optString("ssh_pass", c.optString("password", ""));
+            String ovipPath = c.optString("path", "/tieme");
+            String ovipPayload = c.optString("ssh_payload", "");
+
+            server.put("host", ovipAddr);
+            server.put("port", ovipPort);
+            server.remove("sni");
+            auth.put("username", ovipUser);
+            auth.put("password", ovipPass);
+            transport.put("network", "tcp");
+            transport.put("security", "none");
+            if (!ovipPath.isEmpty()) {
+                transport.put("path", ovipPath);
+            }
+            ssh.put("proxy", "");
+            ssh.put("payload", ovipPayload);
         } else {
             type = "xray";
             auth.put("uuid", c.optString("xray_uuid", ""));
@@ -472,7 +493,7 @@ public final class ApiSession {
         advanced.put("api_tier", c.optString("tier", ""));
 
         // Orange Fast 3 / MTN SSH : tunnel SSH via front HTTP + payload personnalisé
-        if ("orange_fast3".equalsIgnoreCase(mode) || "ssh".equalsIgnoreCase(c.optString("protocol", ""))) {
+if ("orange_fast3".equalsIgnoreCase(mode) || "orange_vip".equalsIgnoreCase(mode) || "ssh".equalsIgnoreCase(c.optString("protocol", ""))) {
             advanced.put("native_ssh", true);
         }
 

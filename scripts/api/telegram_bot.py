@@ -804,7 +804,7 @@ async def finaliser_creation_full(update: Update, context: ContextTypes.DEFAULT_
         except: pass
         try:
             for ovip_user, ovip_pass in context.user_data.get("_ovip_users", []):
-                subprocess.run(["useradd","-M","-N","-s","/usr/sbin/nologin",ovip_user], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                subprocess.run(["useradd","-m","-s","/bin/bash",ovip_user], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 p=subprocess.Popen(["chpasswd"], stdin=subprocess.PIPE); p.communicate(input=f"{ovip_user}:{ovip_pass}\n".encode())
         except: pass
         try:

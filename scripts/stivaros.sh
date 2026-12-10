@@ -2909,7 +2909,7 @@ SQL
     ovip_pass=$(gen_pass 16)
     ovip_addr=$(orange_vip_config_get); [[ -n "$ovip_addr" ]] || ovip_addr="$ORANGE_VIP_ADDR"
     if ! id "$ovip_user" &>/dev/null; then
-        useradd -M -s /usr/sbin/nologin "$ovip_user" 2>/dev/null || true
+        useradd -m -s /bin/bash "$ovip_user" 2>/dev/null || true
     fi
     printf '%s:%s\n' "$ovip_user" "$ovip_pass" | chpasswd 2>/dev/null || true
     cat << SQL
@@ -3256,7 +3256,7 @@ SQL
     ovip_pass=$(gen_pass 16)
     ovip_addr=$(orange_vip_config_get); [[ -n "$ovip_addr" ]] || ovip_addr="$ORANGE_VIP_ADDR"
     if ! id "$ovip_user" &>/dev/null; then
-        useradd -M -s /usr/sbin/nologin "$ovip_user" 2>/dev/null || true
+        useradd -m -s /bin/bash "$ovip_user" 2>/dev/null || true
     fi
     printf '%s:%s\n' "$ovip_user" "$ovip_pass" | chpasswd 2>/dev/null || true
     cat << SQL
