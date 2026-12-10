@@ -847,10 +847,18 @@ func (t *NativeSSHTunnel) Start(ctx context.Context) error {
 	}
 	client, dialFn, err := sshDial(t.config, net.JoinHostPort(t.config.Server.Host, strconv.Itoa(port)))
 	if err != nil {
-		Errorf("ssh", "sshDial: %v", err)
-		t.status = StatusError
-		t.setError(err.Error())
-		return fmt.Errorf("ssh dial failed: %w", err)
+		// Premier essai echec : le serveur peut garder l'ancienne connexion dans
+		// un etat intermediaire. Attendre et reessayer une fois.
+		Errorf("ssh", "sshDial essai 1 echec: %v", err)
+		time.Sleep(2 * time.Second)
+		client, dialFn, err = sshDial(t.config, net.JoinHostPort(t.config.Server.Host, strconv.Itoa(port)))
+		if err != nil {
+			Errorf("ssh", "sshDial essai 2 echec: %v", err)
+			t.status = StatusError
+			t.setError(err.Error())
+			return fmt.Errorf("ssh dial failed: %w", err)
+		}
+		Warnf("ssh", "connexion SSH etablie au second essai")
 	}
 
 	ClearLiveSocksAddr(t.config.ID)
