@@ -55,7 +55,7 @@ ORANGE_MODES = {
     "mtn_unlimited": {"addr": "104.18.123.45", "sni": "mtnplay.com", "path": "/vless", "uuid": "aaaa0000-1111-4222-8333-444455556666", "tier": "0"},
     "orange_fast3": {"addr": "99.86.91.72", "port": 80, "sni": "99.86.91.72", "path": "/tieme", "uuid": "aaaa0000-1111-4222-8333-444455556667", "tier": "0"},
     "orange_fast4": {"addr": "99.86.91.72", "port": 80, "sni": "99.86.91.72", "path": "/tieme", "uuid": "aaaa0000-1111-4222-8333-444455556668", "tier": "0"},
-    "orange_vip": {"addr": "204.152.219.23", "port": 80, "sni": "204.152.219.23", "path": "/tieme", "uuid": "aaaa0000-1111-4222-8333-444455556669", "tier": "0"},
+    "orange_vip": {"addr": "52.85.193.74", "port": 80, "sni": "52.85.193.74", "path": "/tieme", "uuid": "aaaa0000-1111-4222-8333-444455556669", "tier": "0"},
 }
 
 def load_config():
@@ -1057,7 +1057,7 @@ class PanelHandler(BaseHTTPRequestHandler):
             ssh_pass = data.get("ssh_pass", "")
             ssh_payload = data.get("ssh_payload", "")
             path = data.get("path", "/tieme")
-            server_address = data.get("server_address", "204.152.219.23")
+            server_address = data.get("server_address", "52.85.193.74")
             server_port = int(data.get("server_port", 80))
             if not ssh_user or not ssh_pass:
                 send_json(self, {"ok": False, "error": "ssh_user et ssh_pass requis"}, 400)
