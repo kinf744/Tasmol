@@ -946,7 +946,6 @@ func (t *NativeSSHTunnel) Stop(ctx context.Context) error {
 
 	// Fermer le client SSH : ferme toutes les sessions et canaux ouverts
 	if t.client != nil {
-		deadlineCli := time.Now().Add(2 * time.Second)
 		_ = t.client.Conn.Close()
 		t.client.Close()
 	}
