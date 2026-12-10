@@ -101,14 +101,9 @@ public class AuthActivity extends AppCompatActivity {
         });
 
         View authTgChannel = findViewById(R.id.auth_tg_channel);
-        View authTgInbox = findViewById(R.id.auth_tg_inbox);
         if (authTgChannel != null) {
             authTgChannel.setOnClickListener(v ->
                     openTelegram("https://t.me/lkgcddtoogv"));
-        }
-        if (authTgInbox != null) {
-            authTgInbox.setOnClickListener(v ->
-                    openTelegram("https://t.me/kighmu"));
         }
     }
 
