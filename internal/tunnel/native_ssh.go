@@ -833,13 +833,13 @@ func (t *NativeSSHTunnel) Start(ctx context.Context) error {
 	}
 	// Cooldown : si le tunnel vient d'etre arrete, attendre que le serveur
 	// libere l'ancienne session SSH avant de tenter une nouvelle connexion.
-	// Sans ce delai, toute reconnexion immediate echoue car le serveur garde
-	// l'ancienne session ouverte pendant quelques secondes. C'est le comportement
-	// attendu : premier essai apres deconnexion echoue, il faut attendre que le
-	// serveur libere la ressource.
+	// Le serveur sshws garde l'ancienne session ouverte pendant plusieurs
+	// secondes apres la deconnexion du client. Sans ce delai, toute
+	// reconnexion immediate echoue car le serveur rejette le nouveau payload
+	// HTTP sur une connexion encore liee a l'ancienne session.
 	if !t.lastStop.IsZero() {
 		elapsed := time.Since(t.lastStop)
-		cooldown := 5 * time.Second
+		cooldown := 15 * time.Second
 		if elapsed < cooldown {
 			wait := cooldown - elapsed
 			Infof("ssh", "cooldown actif : attente de %v avant nouvelle connexion", wait)
@@ -861,12 +861,36 @@ func (t *NativeSSHTunnel) Start(ctx context.Context) error {
 	if port == 0 {
 		port = 22
 	}
-	client, dialFn, err := sshDial(t.config, net.JoinHostPort(t.config.Server.Host, strconv.Itoa(port)))
-	if err != nil {
-		Errorf("ssh", "sshDial: %v", err)
+	// Retry avec backoff exponentiel : le serveur sshws peut garder l'ancienne
+	// session ouverte quelques secondes. On retente avec un delai croissant.
+	var (
+		client   *ssh.Client
+		dialFn   dialFunc
+		sshErr   error
+	)
+	for attempt := 1; attempt <= 3; attempt++ {
+		if attempt > 1 {
+			backoff := time.Duration(attempt-1) * 2 * time.Second
+			Infof("ssh", "reconnexion tentative %d/3 apres %v", attempt, backoff)
+			time.Sleep(backoff)
+		}
+		var c *ssh.Client
+		var d dialFunc
+		c, d, sshErr = sshDial(t.config, net.JoinHostPort(t.config.Server.Host, strconv.Itoa(port)))
+		if sshErr == nil {
+			client = c
+			dialFn = d
+			break
+		}
+		Errorf("ssh", "sshDial tentative %d/3: %v", attempt, sshErr)
+		if c != nil {
+			c.Close()
+		}
+	}
+	if sshErr != nil {
 		t.status = StatusError
-		t.setError(err.Error())
-		return fmt.Errorf("ssh dial failed: %w", err)
+		t.setError(sshErr.Error())
+		return fmt.Errorf("ssh dial failed after 3 attempts: %w", sshErr)
 	}
 
 	ClearLiveSocksAddr(t.config.ID)
