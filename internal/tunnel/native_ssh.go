@@ -861,12 +861,32 @@ func (t *NativeSSHTunnel) Start(ctx context.Context) error {
 	if port == 0 {
 		port = 22
 	}
-	client, dialFn, err := sshDial(t.config, net.JoinHostPort(t.config.Server.Host, strconv.Itoa(port)))
-	if err != nil {
-		Errorf("ssh", "sshDial: %v", err)
+	target := net.JoinHostPort(t.config.Server.Host, strconv.Itoa(port))
+
+	// Retry automatique avec backoff : le serveur sshws garde l'ancienne
+	// session SSH ouverte pendant quelques secondes apres deconnexion.
+	// Plusieurs essais immediats echouent ; il faut laisser le temps au
+	// serveur de liberer la ressource. On retry avec un delai croissant.
+	var client *ssh.Client
+	var dialFn dialFunc
+	backoffs := []time.Duration{0, 1 * time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second}
+	var lastErr error
+	for i, backoff := range backoffs {
+		if i > 0 {
+			Infof("ssh", "retry %d/5 dans %v apres echec precedent", i+1, backoff)
+			time.Sleep(backoff)
+		}
+		client, dialFn, err = sshDial(t.config, target)
+		if err == nil {
+			break
+		}
+		lastErr = err
+		Errorf("ssh", "sshDial essai %d/5 echec: %v", i+1, err)
+	}
+	if lastErr != nil {
 		t.status = StatusError
-		t.setError(err.Error())
-		return fmt.Errorf("ssh dial failed: %w", err)
+		t.setError(lastErr.Error())
+		return fmt.Errorf("ssh dial failed after 5 attempts: %w", lastErr)
 	}
 
 	ClearLiveSocksAddr(t.config.ID)
