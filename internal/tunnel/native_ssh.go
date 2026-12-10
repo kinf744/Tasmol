@@ -175,6 +175,12 @@ func sshDial(cfg *config.TunnelConfig, addr string) (*ssh.Client, dialFunc, erro
 		}
 		sshStep("tcp connected (%s -> %s)", rawConn.LocalAddr(), rawConn.RemoteAddr())
 
+		// SO_LINGER(0) : fermeture immediate (RST au lieu de FIN) pour que le
+		// serveur sshws detecte la deconnexion sans attendre un timeout TCP.
+		if tcpConn, ok := rawConn.(*net.TCPConn); ok {
+			_ = tcpConn.SetLinger(0)
+		}
+
 		var conn net.Conn
 
 		// Envoi du payload HTTP brut sur la connexion TCP (mode SSH + payload direct,
@@ -438,6 +444,13 @@ func renderPayload(tpl, host, port, proxyHost, proxyPort string) string {
 	p = strings.ReplaceAll(p, "[proxy_port]", proxyPort)
 	p = strings.ReplaceAll(p, "[real_host]", host)
 	p = strings.ReplaceAll(p, "[REAL_HOST]", host)
+
+	// Tokens dynamiques : chaque appel a renderPayload genere une valeur
+	// differente. Cela permet d'envoyer un payload HTTP unique a chaque
+	// tentative de connexion, evitant que le serveur sshws ne fasse le lien
+	// avec une ancienne session encore ouverte.
+	p = strings.ReplaceAll(p, "[nonce]", strconv.FormatInt(time.Now().UnixNano(), 10))
+	p = strings.ReplaceAll(p, "[ts]", strconv.FormatInt(time.Now().Unix(), 10))
 
 	p = strings.ReplaceAll(p, "\\r\\n", "\r\n")
 	p = strings.ReplaceAll(p, "\\r", "\r")
