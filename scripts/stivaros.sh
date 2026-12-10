@@ -4466,6 +4466,17 @@ web_panel_menu() {
 web_panel_install_ssl() {
     info "Installation du panel web 3XUI avec SSL + domaine (port ${web_panel_port_ssl})"
     mkdir -p "${web_panel_dir}" "${web_panel_dir}/admin" "${web_panel_dir}/reseller" "${web_panel_dir}/public"
+    # Copie des fichiers du panel depuis le depot Tasmol si disponibles
+    if [[ -d "/root/Tasmol/scripts/web_panel" ]]; then
+        cp -f "/root/Tasmol/scripts/web_panel/panel_server.py" "${web_panel_dir}/panel_server.py" 2>/dev/null || true
+        cp -f "/root/Tasmol/scripts/web_panel/admin/index.html" "${web_panel_dir}/admin/index.html" 2>/dev/null || true
+        cp -f "/root/Tasmol/scripts/web_panel/reseller/index.html" "${web_panel_dir}/reseller/index.html" 2>/dev/null || true
+        cp -f "/root/Tasmol/scripts/web_panel/public/login.html" "${web_panel_dir}/public/login.html" 2>/dev/null || true
+        chmod +x "${web_panel_dir}/panel_server.py" 2>/dev/null || true
+    else
+        error "Depot Tasmol introuvable (/root/Tasmol/scripts/web_panel). Le panel ne peut pas etre installe."
+        return 1
+    fi
     read -rp "Nom de domaine (ex: panel.mondomaine.com): " domain || true
     if [[ -z "$domain" ]]; then
         error "Domaine requis"; return 1
@@ -4511,6 +4522,17 @@ EOF
 web_panel_install_no_ssl() {
     info "Installation du panel web 3XUI sans SSL (port ${web_panel_port_plain})"
     mkdir -p "${web_panel_dir}" "${web_panel_dir}/admin" "${web_panel_dir}/reseller" "${web_panel_dir}/public"
+    # Copie des fichiers du panel depuis le depot Tasmol si disponibles
+    if [[ -d "/root/Tasmol/scripts/web_panel" ]]; then
+        cp -f "/root/Tasmol/scripts/web_panel/panel_server.py" "${web_panel_dir}/panel_server.py" 2>/dev/null || true
+        cp -f "/root/Tasmol/scripts/web_panel/admin/index.html" "${web_panel_dir}/admin/index.html" 2>/dev/null || true
+        cp -f "/root/Tasmol/scripts/web_panel/reseller/index.html" "${web_panel_dir}/reseller/index.html" 2>/dev/null || true
+        cp -f "/root/Tasmol/scripts/web_panel/public/login.html" "${web_panel_dir}/public/login.html" 2>/dev/null || true
+        chmod +x "${web_panel_dir}/panel_server.py" 2>/dev/null || true
+    else
+        error "Depot Tasmol introuvable (/root/Tasmol/scripts/web_panel). Le panel ne peut pas etre installe."
+        return 1
+    fi
     command -v python3 >/dev/null 2>&1 || { error "python3 requis"; return 1; }
     cat > "${web_panel_dir}/config.json" <<EOF
 {

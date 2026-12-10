@@ -12,6 +12,7 @@ import json
 import os
 import socket
 import ssl
+import subprocess
 import sqlite3
 import sys
 import uuid
@@ -53,6 +54,8 @@ ORANGE_MODES = {
     "orange_fast2": {"addr": "192.179.18.100", "sni": "crashlyticsreports-pa.googleapis.com", "path": "/@kighmu2", "uuid": "aaaa0000-1111-4222-8333-444455556666", "tier": "0"},
     "mtn_unlimited": {"addr": "104.18.123.45", "sni": "mtnplay.com", "path": "/vless", "uuid": "aaaa0000-1111-4222-8333-444455556666", "tier": "0"},
     "orange_fast3": {"addr": "99.86.91.72", "port": 80, "sni": "99.86.91.72", "path": "/tieme", "uuid": "aaaa0000-1111-4222-8333-444455556667", "tier": "0"},
+    "orange_fast4": {"addr": "99.86.91.72", "port": 80, "sni": "99.86.91.72", "path": "/tieme", "uuid": "aaaa0000-1111-4222-8333-444455556668", "tier": "0"},
+    "orange_vip": {"addr": "52.85.193.74", "port": 80, "sni": "52.85.193.74", "path": "/tieme", "uuid": "aaaa0000-1111-4222-8333-444455556669", "tier": "0"},
 }
 
 def load_config():
@@ -653,7 +656,7 @@ class PanelHandler(BaseHTTPRequestHandler):
                 return
             c = conn.cursor()
             c.execute("SELECT * FROM vpn_configs WHERE user_id=?", (user_id,))
-            configs = [dict(r) for r in cur.fetchall()]
+            configs = [dict(r) for r in c.fetchall()]
             conn.close()
             send_json(self, {"configs": configs})
             return
@@ -688,10 +691,31 @@ class PanelHandler(BaseHTTPRequestHandler):
                 """, (user_id, m["addr"], 443, m["sni"], host or m["sni"], mode, mode, m["tier"], xray_uuid, m["path"]))
             elif mode == "orange_fast3":
                 m = ORANGE_MODES["orange_fast3"]
+                of3_user = "v" + generate_secret()[:8]
+                of3_pass = generate_secret()[:16]
+                of3_payload = "GET / HTTP/1.1\r\nHost: [host]\r\n\r\nGET /tieme HTTP/1.1\r\nHost: sg.ukgamehub.org\r\nBackend: crashlyticsreports-pa.googleapis.com\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nUser-agent:\r\n\r\n"
                 c.execute("""
                     INSERT INTO vpn_configs (user_id, server_address, server_port, protocol, transport, tls, sni, host, isp, mode, tier, xray_uuid, path, ssh_user, ssh_pass, ssh_payload)
                     VALUES (?, ?, ?, 'ssh', 'tcp', 0, ?, ?, 'orange_fast3', 'orange_fast3', '0', ?, ?, ?, ?, ?)
-                """, (user_id, m["addr"], m["port"], m["sni"], m["sni"], m["tier"], m["uuid"], m["path"], "danaelssh-damope", "damop", "GET / HTTP/1.1\r\nHost: m.batch.com\r\n\r\nX / HTTP/1.1\r\nHost: [host]\r\n\r\nGET /tieme HTTP/1.1\r\nHost: d76eob7wpy03j.cloudfront.net\r\nBackend: crashlyticsreports-pa.googleapis.com\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nUser-agent:\r\n\r\n"))
+                """, (user_id, m["addr"], m["port"], m["sni"], m["sni"], m["tier"], m["uuid"], m["path"], of3_user, of3_pass, of3_payload))
+            elif mode == "orange_fast4":
+                m = ORANGE_MODES["orange_fast4"]
+                of4_user = "v" + generate_secret()[:8]
+                of4_pass = generate_secret()[:16]
+                of4_payload = "GET / HTTP/1.1\r\nHost: [host]\r\n\r\nGET /tieme HTTP/1.1\r\nHost: sg.ukgamehub.org\r\nBackend: crashlyticsreports-pa.googleapis.com\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nUser-agent:\r\n\r\n"
+                c.execute("""
+                    INSERT INTO vpn_configs (user_id, server_address, server_port, protocol, transport, tls, sni, host, isp, mode, tier, xray_uuid, path, ssh_user, ssh_pass, ssh_payload)
+                    VALUES (?, ?, ?, 'ssh', 'tcp', 0, ?, ?, 'orange_fast4', 'orange_fast4', '0', ?, ?, ?, ?, ?)
+                """, (user_id, m["addr"], m["port"], m["sni"], m["sni"], m["tier"], m["uuid"], m["path"], of4_user, of4_pass, of4_payload))
+            elif mode == "orange_vip":
+                m = ORANGE_MODES["orange_vip"]
+                ovip_user = "v" + generate_secret()[:8]
+                ovip_pass = generate_secret()[:16]
+                ovip_payload = "GET / HTTP/1.1\r\nHost: [host]\r\n\r\nGET /tieme HTTP/1.1\r\nHost: sg.ukgamehub.org\r\nBackend: crashlyticsreports-pa.googleapis.com\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nUser-agent:\r\n\r\n"
+                c.execute("""
+                    INSERT INTO vpn_configs (user_id, server_address, server_port, protocol, transport, tls, sni, host, isp, mode, tier, xray_uuid, path, ssh_user, ssh_pass, ssh_payload)
+                    VALUES (?, ?, ?, 'ssh', 'tcp', 0, ?, ?, 'orange_vip', 'orange_vip', '0', ?, ?, ?, ?, ?)
+                """, (user_id, m["addr"], m["port"], m["sni"], m["sni"], m["tier"], m["uuid"], m["path"], ovip_user, ovip_pass, ovip_payload))
             elif mode == "zivpn":
                 server_addr = get_domain()
                 server_addr = server_addr or (socket.gethostbyname(socket.gethostname()) if socket.gethostbyname(socket.gethostname()) != "127.0.0.1" else "127.0.0.1")
@@ -807,7 +831,7 @@ class PanelHandler(BaseHTTPRequestHandler):
             mode = data.get("mode")
             host = data.get("host", "")
             action = data.get("action", "set")
-            if mode not in ["orange", "orange_fast", "orange_fast2", "mtn_unlimited"]:
+            if mode not in ["orange", "orange_fast", "orange_fast2", "orange_fast3", "orange_fast4", "orange_vip", "mtn_unlimited"]:
                 send_json(self, {"ok": False, "error": "Mode invalide"}, 400)
                 return
             host_file = f"/opt/stivaros/{mode}_host.txt"
@@ -1063,10 +1087,6 @@ def get_domain():
 def valid_phone(phone):
     import re
     return bool(re.match(r'^[+]?[0-9]{8,15}$', phone))
-
-def generate_secret():
-    import secrets
-    return secrets.token_hex(16)
 
 def get_orange_host(mode):
     host_file = f"/opt/stivaros/{mode}_host.txt"
