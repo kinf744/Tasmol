@@ -13,40 +13,65 @@ public final class KighmuLogger {
     private static final String FILENAME = "kighmu.txt";
     private static final SimpleDateFormat SDF = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.getDefault());
     private static boolean enabled = false;
-    private static Context appCtx = null;
-
-    private static File getLogFile() {
-        // 1) Dossier Download public (Android < 10 ou avec permission)
-        File downloadDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
-        if (downloadDir != null && downloadDir.exists()) {
-            return new File(downloadDir, FILENAME);
-        }
-        // 2) Chemin direct /sdcard/Download (fallback)
-        File direct = new File("/sdcard/Download", FILENAME);
-        if (direct.exists() || direct.getParentFile().mkdirs()) {
-            return direct;
-        }
-        // 3) Chemin /storage/emulated/0/Download
-        File emu = new File("/storage/emulated/0/Download", FILENAME);
-        if (emu.exists() || emu.getParentFile().mkdirs()) {
-            return emu;
-        }
-        // 4) Dossier files de l'app (toujours accessible)
-        if (appCtx != null) {
-            File filesDir = appCtx.getExternalFilesDir(null);
-            if (filesDir != null) {
-                return new File(filesDir, FILENAME);
-            }
-            File cacheDir = appCtx.getCacheDir();
-            if (cacheDir != null) {
-                return new File(cacheDir, FILENAME);
-            }
-        }
-        return null;
-    }
+    private static File logFile = null;
 
     public static void init(Context ctx) {
-        appCtx = ctx.getApplicationContext();
+        // 1) Essayer /sdcard/Download (nécessite permission sur Android 10+)
+        File d1 = new File("/sdcard/Download", FILENAME);
+        if (canWrite(d1)) {
+            logFile = d1;
+            return;
+        }
+        // 2) Essayer Environment.getExternalStoragePublicDirectory
+        File pub = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+        if (pub != null) {
+            File d2 = new File(pub, FILENAME);
+            if (canWrite(d2)) {
+                logFile = d2;
+                return;
+            }
+        }
+        // 3) Stockage privé de l'app (toujours accessible, pas de permission requise)
+        File filesDir = ctx.getExternalFilesDir(null);
+        if (filesDir != null) {
+            File d3 = new File(filesDir, FILENAME);
+            if (canWrite(d3)) {
+                logFile = d3;
+                return;
+            }
+        }
+        // 4) Cache de l'app
+        File cacheDir = ctx.getCacheDir();
+        if (cacheDir != null) {
+            File d4 = new File(cacheDir, FILENAME);
+            if (canWrite(d4)) {
+                logFile = d4;
+                return;
+            }
+        }
+        // Fallback : fichier dans les files de l'app meme si le dossier n'existe pas encore
+        if (filesDir != null) {
+            logFile = new File(filesDir, FILENAME);
+        }
+    }
+
+    private static boolean canWrite(File f) {
+        try {
+            File parent = f.getParentFile();
+            if (parent != null && !parent.exists()) {
+                parent.mkdirs();
+            }
+            FileWriter fw = new FileWriter(f, true);
+            fw.write("");
+            fw.close();
+            return true;
+        } catch (IOException ignored) {
+            return false;
+        }
+    }
+
+    public static File getLogFile() {
+        return logFile;
     }
 
     public static void setEnabled(boolean enabled) {
@@ -54,11 +79,9 @@ public final class KighmuLogger {
     }
 
     public static void write(String tag, String msg) {
-        if (!enabled) return;
-        File f = getLogFile();
-        if (f == null) return;
+        if (!enabled || logFile == null) return;
         try {
-            FileWriter fw = new FileWriter(f, true);
+            FileWriter fw = new FileWriter(logFile, true);
             fw.write("[" + SDF.format(new Date()) + "] [" + tag + "] " + msg + "\n");
             fw.flush();
             fw.close();
