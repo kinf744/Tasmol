@@ -33,16 +33,4 @@ public final class VpnlibHelper {
     public static String version() {
         return Vpnlib.mobileVersion();
     }
-
-    public static String kighmuLogInit() {
-        return Vpnlib.KighmuLogInit();
-    }
-
-    public static String kighmuLogStop() {
-        return Vpnlib.KighmuLogStop();
-    }
-
-    public static String kighmuLogWrite(String msg) {
-        return Vpnlib.KighmuLogWrite(msg);
-    }
 }

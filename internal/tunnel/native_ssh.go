@@ -907,8 +907,6 @@ func (t *NativeSSHTunnel) Start(ctx context.Context) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 
-	KighmuLogWrite("SSH_START_CALL name=" + t.config.Name + " id=" + t.config.ID + " status=" + string(t.status) + " host=" + t.config.Server.Host + ":" + fmt.Sprintf("%d", t.config.Server.Port))
-
 	Tracef("[ssh] Start() begin status=%s name=%q id=%s", t.status, t.config.Name, t.config.ID)
 
 	if t.status == StatusRunning {
@@ -981,7 +979,6 @@ func (t *NativeSSHTunnel) Start(ctx context.Context) error {
 	if sshErr != nil {
 		t.status = StatusError
 		t.setError(sshErr.Error())
-		KighmuLogWrite("SSH_DIAL_FAILED name=" + t.config.Name + " id=" + t.config.ID + " err=" + sshErr.Error())
 		return fmt.Errorf("ssh dial failed after 3 attempts: %w", sshErr)
 	}
 
@@ -1033,7 +1030,6 @@ func (t *NativeSSHTunnel) Start(ctx context.Context) error {
 	t.status = StatusRunning
 	Tracef("[ssh] RUNNING name=%q", t.config.Name)
 	Connf("ssh", "tunnel %q RUNNING", t.config.Name)
-	KighmuLogWrite("SSH_RUNNING name=" + t.config.Name + " id=" + t.config.ID + " host=" + t.config.Server.Host + ":" + fmt.Sprintf("%d", t.config.Server.Port))
 
 	go t.monitor()
 	return nil
@@ -1047,7 +1043,6 @@ func (t *NativeSSHTunnel) Stop(ctx context.Context) error {
 		return nil
 	}
 	Tracef("[ssh] Stop() name=%q", t.config.Name)
-	KighmuLogWrite("SSH_STOP_CALL name=" + t.config.Name + " id=" + t.config.ID + " status=" + string(t.status))
 	logSSHStop(t.config, nil)
 	t.status = StatusStopping
 	if t.cancel != nil {
@@ -1082,7 +1077,6 @@ func (t *NativeSSHTunnel) Stop(ctx context.Context) error {
 	ClearLiveSocksAddr(t.config.ID)
 	t.lastStop = time.Now()
 	t.status = StatusStopped
-	KighmuLogWrite("SSH_STOPPED name=" + t.config.Name + " id=" + t.config.ID)
 	return nil
 }
 

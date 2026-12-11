@@ -491,13 +491,6 @@ public class TasVpnService extends VpnService {
 
                     ctrl = Vpnlib.newController();
 
-                    // Initialiser le logging Go vers /sdcard/Download/kighmu.txt
-                    try {
-                        String goInit = VpnlibHelper.kighmuLogInit();
-                        KighmuLogger.writeGo("kighmuLogInit: " + goInit);
-                    } catch (Throwable ignored) {
-                    }
-
                     pendingController.set(ctrl);
                     logEvent("connection", "app",
                             "controleur Go publie gen=" + gen + " tentative=" + attempt);
@@ -895,12 +888,6 @@ public class TasVpnService extends VpnService {
             java.util.concurrent.Future<?> f = exec.submit(() -> {
                 try {
                     invokeStop(target);
-                    // Arreter le logging Go vers kighmu.txt
-                    try {
-                        String goStop = VpnlibHelper.kighmuLogStop();
-                        KighmuLogger.writeGo("kighmuLogStop: " + goStop);
-                    } catch (Throwable ignored) {
-                    }
                 } finally {
                     goStopCount.decrementAndGet();
                 }
