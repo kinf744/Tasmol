@@ -179,6 +179,15 @@ def ram_total_g(): return f"{_mem_field(2)/1024:.1f}"
 def ram_free_g(): return f"{_mem_field(7)/1024:.1f}"
 def ram_used_g(): return f"{_mem_field(3)/1024:.1f}"
 def ram_buffer_m(): return str(_mem_field(6))
+def _disk_usage_g():
+    try:
+        u = shutil.disk_usage("/")
+        return u.total/1073741824, u.free/1073741824, u.used/1073741824
+    except Exception:
+        return 0.0, 0.0, 0.0
+def disk_total_g(): return f"{_disk_usage_g()[0]:.1f}"
+def disk_free_g(): return f"{_disk_usage_g()[1]:.1f}"
+def disk_used_g(): return f"{_disk_usage_g()[2]:.1f}"
 def ram_pct():
     t = _mem_field(2); u = _mem_field(3)
     return u*100//t if t else 0
@@ -5715,6 +5724,7 @@ def scr_main():
     OS=get_os();ARCH=get_arch();CORES=get_cores();DT=get_datetime()
     IP=get_ipv6() or get_ipv4()
     RT=ram_total_g();RF=ram_free_g();RU=ram_used_g();RPCT=ram_pct();CPCT=cpu_pct();BUF=ram_buffer_m()
+    DTOT=disk_total_g();DFREE=disk_free_g();DUSED=disk_used_g()
     ports=[("SSH","22","sshd"),("Dropbear","109","dropbear-custom"),("V2Ray-DNS","5401","v2ray"),
            ("HAProxy","447","haproxy"),("SSH-WS","80","sshws"),("SSH-SSL","444","ssl_tls"),
             ("Xray","8880/443","xray"),("SlowDNS","5300","dnsdist"),("ZIVPN","5667","zivpn"),
@@ -5741,7 +5751,8 @@ def scr_main():
         "%SEP%",f" {C['KEYBG']} Key: [ {_client_name()} ] {C['RST']}   {C['GRAY']}({VERSION}){C['RST']}","%SEP%"]
     L+=pg+["%SEP%",
         f" {C['WHITE']}TOTAL:{C['RST']} {C['WHITE']}{RT}G{C['RST']}  {C['GRAY']}•{C['RST']}  {C['WHITE']}M|LIBRE:{C['RST']} {C['GREEN']}{RF}G{C['RST']}  {C['GRAY']}•{C['RST']}  {C['WHITE']}EN USO:{C['RST']} {C['YELLOW']}{RU}G{C['RST']}",
-        f" {C['WHITE']}U/RAM:{C['RST']} {pct_color(RPCT)}  {C['GRAY']}•{C['RST']}  {C['WHITE']}U/CPU:{C['RST']} {pct_color(CPCT)}  {C['GRAY']}•{C['RST']}  {C['WHITE']}BUFFER:{C['RST']} {C['WHITE']}{BUF}M{C['RST']}","%SEP%"]+mi+[
+        f" {C['WHITE']}U/RAM:{C['RST']} {pct_color(RPCT)}  {C['GRAY']}•{C['RST']}  {C['WHITE']}U/CPU:{C['RST']} {pct_color(CPCT)}  {C['GRAY']}•{C['RST']}  {C['WHITE']}BUFFER:{C['RST']} {C['WHITE']}{BUF}M{C['RST']}",
+        f" {C['WHITE']}DISK:{C['RST']} {C['WHITE']}{DTOT}G{C['RST']}  {C['GRAY']}•{C['RST']}  {C['WHITE']}M|LIBRE:{C['RST']} {C['GREEN']}{DFREE}G{C['RST']}  {C['GRAY']}•{C['RST']}  {C['WHITE']}EN USO:{C['RST']} {C['YELLOW']}{DUSED}G{C['RST']}","%SEP%"]+mi+[
         "%SEP%",f" {C['GREEN']}[05]{C['RST']} {C['YELLOW']}⇨{C['RST']} {C['WHITE']}UPDATE / REMOVE{C['RST']}     {C['GRAY']}|{C['RST']}     {C['BTNBG']} [0] ⇦ [ EXIT ] {C['RST']}","%SEP%"]
     render_panel(L)
 
