@@ -2181,6 +2181,69 @@ def _cert_status(cert_file, domain, min_valid_days=7):
     exp = sh(f"openssl x509 -in {p} -enddate -noout 2>/dev/null | cut -d= -f2")
     return True, exp
 
+def _port80_holders():
+    """Liste [(pid, unité systemd ou '')] des processus écoutant sur TCP :80."""
+    out = sh("ss -tlnp 2>/dev/null | grep -E ':80 ' || true")
+    holders, seen = [], set()
+    for m in re.finditer(r"pid=(\d+)", out):
+        pid = m.group(1)
+        if pid in seen: continue
+        seen.add(pid)
+        unit = ""
+        try:
+            cg = Path(f"/proc/{pid}/cgroup").read_text()
+            mm = re.search(r"([A-Za-z0-9_.@-]+\.service)", cg)
+            if mm: unit = mm.group(1)
+        except Exception: pass
+        if not unit:
+            comm = sh(f"ps -o comm= -p {pid} 2>/dev/null").strip()
+            if comm:
+                for cand in (f"{comm}.service", comm):
+                    if sh(f"systemctl cat {cand} >/dev/null 2>&1 && echo y") == "y":
+                        unit = cand if cand.endswith(".service") else cand + ".service"; break
+        holders.append((pid, unit))
+    return holders
+
+def _port80_acquire():
+    """Libère le port 80 le temps d'une opération qui en a besoin (validation
+    ACME standalone/webroot, installation d'un service sur un autre port…) :
+    arrête temporairement les services qui le tiennent (sshws, nginx,
+    haproxy…), termine les processus sans unité. Retourne la liste des
+    unités arrêtées, à relancer via _port80_release() — à appeler dans un
+    try/finally pour garantir la relance même en cas d'échec."""
+    stopped = []
+    try:
+        holders = _port80_holders()
+    except Exception:
+        return stopped
+    for pid, unit in holders:
+        if unit and unit not in stopped and sh(f"systemctl is-active {unit} 2>/dev/null") == "active":
+            print(f" {C['YELLOW']}⚠ Port 80 occupé par {unit} — arrêt temporaire (relancé automatiquement ensuite).{C['RST']}")
+            sh(f"systemctl stop {unit} 2>/dev/null || true")
+            stopped.append(unit)
+    for pid, unit in holders:
+        if not unit and Path(f"/proc/{pid}").exists():
+            print(f" {C['YELLOW']}⚠ Port 80 tenu par le processus {pid} (sans service systemd) — arrêt temporaire.{C['RST']}")
+            sh(f"kill -TERM {pid} 2>/dev/null || true")
+    for _ in range(25):
+        if not _port80_holders(): break
+        time.sleep(0.2)
+    for pid, unit in holders:
+        if not unit and Path(f"/proc/{pid}").exists():
+            sh(f"kill -KILL {pid} 2>/dev/null || true")
+    return stopped
+
+def _port80_release(stopped):
+    """Relance les services arrêtés par _port80_acquire (ordre inverse) et
+    attend que le port 80 soit de nouveau lié par son service d'origine."""
+    for unit in reversed(stopped or []):
+        sh(f"systemctl start {unit} 2>/dev/null || systemctl restart {unit} 2>/dev/null || true")
+    if stopped:
+        for _ in range(50):
+            if _port80_holders(): break
+            time.sleep(0.3)
+        print(f" {C['GREEN']}✔ Services du port 80 relancés : {', '.join(stopped)}{C['RST']}")
+
 def _acme_cert(domain, cert_dir):
     fullchain = Path(cert_dir) / "fullchain.pem"
     privkey = Path(cert_dir) / "privkey.pem"
@@ -2193,7 +2256,9 @@ def _acme_cert(domain, cert_dir):
     print(f" {C['YELLOW']}► Génération certificat Let's Encrypt pour {domain}...{C['RST']}")
     Path(cert_dir).mkdir(parents=True, exist_ok=True)
     sh("command -v acme.sh >/dev/null || curl -fsSL https://get.acme.sh | sh 2>/dev/null || true")
-    sh("systemctl stop sshws 2>/dev/null || true")
+    # Port 80 libre le temps de la validation ACME, quel que soit son détenteur
+    # (sshws, nginx, haproxy…) — relance garantie en fin, succès ou échec.
+    stopped80 = _port80_acquire()
     acme = sh("which acme.sh 2>/dev/null || echo ~/.acme.sh/acme.sh")
     acme = acme.strip() or "/root/.acme.sh/acme.sh"
     cmd = f"{acme} --issue --standalone -d {domain} --keylength ec-256 --server letsencrypt --email {_ACME_EMAIL} --force 2>&1"
@@ -2202,12 +2267,11 @@ def _acme_cert(domain, cert_dir):
         reloadcmd = f"cat {fullchain} {privkey} > /etc/xray/xray.pem && cat {fullchain} {privkey} > /etc/haproxy/panel.pem && chmod 600 /etc/xray/xray.pem /etc/haproxy/panel.pem && systemctl reload haproxy"
         sh(f"{acme} --installcert -d {domain} --fullchainpath {fullchain} --keypath {privkey} --reloadcmd '{reloadcmd}' --force 2>/dev/null || true")
     ok, detail = _cert_status(fullchain, domain)
+    _port80_release(stopped80)
     if ok and privkey.exists():
         print(f" {C['GREEN']}✔ Certificat TLS valide créé (expire: {detail}).{C['RST']}")
-        sh("systemctl start sshws 2>/dev/null || true")
         return True
     print(f" {C['RED']}✗ Échec ACME ({detail}) — certificat auto-signé utilisé.{C['RST']}")
-    sh("systemctl start sshws 2>/dev/null || true")
     return False
 
 def install_badvpn():
@@ -4828,8 +4892,9 @@ def _pw_issue_cert(domain, crt, key):
     if not Path(acme).exists(): return False
     Path(crt).parent.mkdir(parents=True, exist_ok=True)
     Path(key).parent.mkdir(parents=True, exist_ok=True)
-    was_ws = sh("systemctl is-active sshws 2>/dev/null") == "active"
-    if was_ws: sh("systemctl stop sshws 2>/dev/null || true")
+    # Port 80 libre le temps de la validation ACME, quel que soit son détenteur
+    # — relance garantie dans le finally, succès ou échec.
+    stopped80 = _port80_acquire()
     srv = None
     try:
         print(f" {C['YELLOW']}► Génération certificat Let's Encrypt pour {domain} (standalone)...{C['RST']}")
@@ -4860,7 +4925,7 @@ def _pw_issue_cert(domain, crt, key):
         if srv:
             try: srv.terminate()
             except Exception: pass
-        if was_ws: sh("systemctl start sshws 2>/dev/null || true")
+        _port80_release(stopped80)
     ok, _ = _cert_status(crt, domain)
     return ok and Path(key).exists()
 
@@ -4999,6 +5064,39 @@ def _pw_fix_port80_conflict():
             except Exception:
                 pass
 
+def _pw_tls_renew_setup(domain, crt, key):
+    """Renouvellement automatique du certificat TLS du panel, en cron quotidien :
+    1) `acme.sh --cron` renouvelle les certificats échus (ses reloadcmd
+       enregistrés — nginx pour le panel, haproxy/xray — tournent aussi),
+    2) si le certificat servi par nginx est une COPIE (panel-tls/fullchain.pem
+       ou /etc/xray/fullchain.pem), il est re-synchronisé depuis le dépôt
+       acme.sh dès qu'il diffère,
+    3) nginx est reloadé pour prendre le nouveau certificat sans coupure.
+    Best-effort : un échec ici ne doit jamais casser la configuration web."""
+    try:
+        sync = ""
+        if Path(crt).name == "fullchain.pem":
+            sync = ('for cand in "/root/.acme.sh/__DOMAIN___ecc" "/root/.acme.sh/__DOMAIN__"; do\n'
+                    '  if [ -f "$cand/fullchain.cer" ] && [ -f "$cand/__DOMAIN__.key" ]; then\n'
+                    '    if ! cmp -s "$cand/fullchain.cer" "$CRT" 2>/dev/null; then\n'
+                    '      cp "$cand/fullchain.cer" "$CRT" 2>/dev/null && cp "$cand/__DOMAIN__.key" "$KEY" 2>/dev/null && chmod 600 "$KEY" 2>/dev/null && chmod 644 "$CRT" 2>/dev/null\n'
+                    '    fi\n'
+                    '    break\n'
+                    '  fi\n'
+                    'done\n')
+        script = ("#!/bin/bash\n"
+                  f"# Renouvellement auto TLS panel web {domain} — généré par kighmu, ne pas éditer\n"
+                  "ACME=/root/.acme.sh/acme.sh\n"
+                  "[ -x \"$ACME\" ] && \"$ACME\" --cron >/dev/null 2>&1\n"
+                  f"CRT=\"{crt}\"; KEY=\"{key}\"\n"
+                  + sync.replace("__DOMAIN__", domain)
+                  + "systemctl reload nginx >/dev/null 2>&1 || systemctl restart nginx >/dev/null 2>&1\n"
+                  "exit 0\n")
+        _pw_write("/usr/local/bin/kighmu-tls-renew.sh", script, 0o755)
+        _pw_cron_add(f"23 4 * * * /usr/local/bin/kighmu-tls-renew.sh >> /var/log/kighmu-tls-renew.log 2>&1 {PW_CRON_MARK}")
+    except Exception as e:
+        print(f" {C['YELLOW']}⚠ Cron de renouvellement TLS non installé : {e}{C['RST']}")
+
 def _pw_configure_web(tls, domain):
     """Écrit la conf nginx + pare-feu. Retourne (ok, url)."""
     conf_av = Path(f"/etc/nginx/sites-available/{PW_NGX_SITE}")
@@ -5039,7 +5137,9 @@ def _pw_configure_web(tls, domain):
     _pw_firewall(tls)
     _pw_fail2ban()
     if tls:
-        _pw_cron_add(f"0 4 * * * systemctl reload nginx >/dev/null 2>&1 {PW_CRON_MARK}")
+        # Ancien simple reload quotidien remplacé par le vrai renouvellement
+        _pw_cron_remove("0 4 * * * systemctl reload nginx")
+        _pw_tls_renew_setup(domain, crt, key)
     else:
         _pw_cron_remove(PW_CRON_MARK)
     url = f"https://{domain}:{PW_TLS_PORT}" if tls else f"http://{domain}:{PW_HTTP_PORT}"
@@ -5404,7 +5504,7 @@ def uninstall_panel_web(silent=False, drop_db=None):
     if sh("command -v ufw 2>/dev/null") and "Status: active" in sh("ufw status 2>/dev/null"):
         for p in (PW_HTTP_PORT, PW_TLS_PORT): _pw_run(["ufw", "delete", "allow", f"{p}/tcp"])
     sh(f"rm -rf {PW_DIR} {PW_TLS_DIR} /var/lib/kighmu/bandwidth /var/lib/kighmu/ssh-counters 2>/dev/null || true")
-    sh("rm -f /usr/local/bin/kighmu-bandwidth.sh /usr/local/bin/kighmu-auto-clean.sh /usr/local/bin/kighmu-backup.sh /usr/local/bin/init-nftables-kighmu.sh /etc/kighmu/traffic-collect.sh "
+    sh("rm -f /usr/local/bin/kighmu-bandwidth.sh /usr/local/bin/kighmu-auto-clean.sh /usr/local/bin/kighmu-backup.sh /usr/local/bin/kighmu-tls-renew.sh /usr/local/bin/init-nftables-kighmu.sh /etc/kighmu/traffic-collect.sh "
        f"{PW_LOG} /var/log/kighmu-traffic.log /var/log/kighmu-bandwidth.log /var/log/auto-clean.log 2>/dev/null || true")
     if drop_db and sh("command -v mysql 2>/dev/null"):
         # Sauvegarde AVANT destruction : dump horodaté conservé dans /root (0600 session).
