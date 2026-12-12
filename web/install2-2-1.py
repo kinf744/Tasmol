@@ -5449,6 +5449,58 @@ def _auto_uninstall_all():
     sh("(sleep 5 && shutdown -r now 2>/dev/null) >/dev/null 2>&1 &")
     os._exit(0)
 
+def _panel_db_delete_client(user):
+    """Suppression terminal -> panel web : retire la ligne `clients` MySQL
+    (et ses stats, decrement du compteur revendeur), exactement comme le
+    DELETE du panel web. Best-effort : ne bloque jamais la suppression
+    terminal si le panel web n'est pas installe ou la DB inaccessible."""
+    try:
+        if not user or not re.match(r'^[A-Za-z0-9._-]{1,32}$', user):
+            return
+        if not shutil.which("mysql"):
+            return
+        q = f"SELECT id,reseller_id FROM clients WHERE username='{user}';"
+        out = subprocess.run(["mysql", "-N", "-s", PW_DB_NAME, "-e", q],
+                             capture_output=True, text=True, timeout=10)
+        if out.returncode != 0 or not out.stdout.strip():
+            return
+        parts = out.stdout.strip().split("\t")
+        cid = int(parts[0]); rid = parts[1] if len(parts) > 1 else "NULL"
+        stmts = ""
+        if rid and rid != "NULL":
+            stmts += f"UPDATE resellers SET used_users=used_users-1 WHERE id={int(rid)} AND used_users>0;"
+        stmts += f"DELETE FROM usage_stats WHERE client_id={cid};"
+        stmts += f"DELETE FROM clients WHERE id={cid};"
+        subprocess.run(["mysql", PW_DB_NAME, "-e", stmts],
+                       capture_output=True, text=True, timeout=15)
+    except Exception:
+        pass
+
+def _panel_db_sync_client(user, exp=None, quota=None, unblock_quota=False):
+    """Renouvellement/quota terminal -> panel web : met a jour expires_at /
+    data_limit_gb (+ levee du blocage quota) dans MySQL, comme le PUT web.
+    Best-effort, meme garde-fous que _panel_db_delete_client."""
+    try:
+        if not user or not re.match(r'^[A-Za-z0-9._-]{1,32}$', user):
+            return
+        if not shutil.which("mysql"):
+            return
+        sets = []
+        if exp and re.match(r'^\d{4}-\d{2}-\d{2}$', str(exp)):
+            # Meme semantique que les metas terminal : valide jusqu'a la fin du jour d'expiration
+            sets.append(f"expires_at='{exp} 23:59:59'")
+        if quota is not None and re.match(r'^\d+(\.\d+)?$', str(quota)):
+            sets.append(f"data_limit_gb={float(str(quota)):.8f}")
+        if unblock_quota:
+            sets.append("quota_blocked=0")
+        if not sets:
+            return
+        q = f"UPDATE clients SET {','.join(sets)} WHERE username='{user}';"
+        subprocess.run(["mysql", PW_DB_NAME, "-e", q],
+                       capture_output=True, text=True, timeout=15)
+    except Exception:
+        pass
+
 def delete_user(user):
     f = USERDIR / user
     had_file = f.exists()
@@ -5471,6 +5523,7 @@ def delete_user(user):
     if had_file and not proto:
         # Méta vidée non rattachée à zivpn : suppression du seul fichier.
         f.unlink(missing_ok=True)
+        _panel_db_delete_client(user)
         return 0
     # Si pas de USERDIR, détecter le proto depuis les configs JSON
     if not had_file and user not in panel_system_accounts():
@@ -5555,6 +5608,7 @@ def delete_user(user):
     
     if proto == "ssh":
         _ssh_quota_apply()
+    _panel_db_delete_client(user)
     return 0
 
 def _user_used_bytes(user):
@@ -5622,11 +5676,13 @@ def renew_user(user, days, quota=None):
         hysteria_apply()
     if proto == "ssh": _ssh_expiry_unlock(user)
     if quota is not None: set_user_quota(user, quota)  # lève aussi le blocage quota_hit
+    _panel_db_sync_client(user, exp=exp, quota=quota, unblock_quota=(quota is not None))
     return 0
 
 def set_user_quota(user, quota):
     if not (USERDIR/user).exists(): return False
     _meta_set(user, "quota", str(quota))
+    _panel_db_sync_client(user, quota=str(quota), unblock_quota=True)
     proto=_meta_get(user,"proto")
     if proto in ("vmess","vless","trojan","xray"):
         if _meta_get(user,"quota_hit")=="1":
@@ -9264,6 +9320,11 @@ if __name__ == "__main__":
             results = reseller_cleanup_expired()
             for r in results:
                 log.info(f"Cleaned reseller #{r['id']} {r['name']}: {r['users_deleted']} users deleted")
+            sys.exit(0)
+        elif arg == "--delete-user":
+            if len(sys.argv) > 2:
+                rc = delete_user(sys.argv[2].strip())
+                log.info(f"delete-user {sys.argv[2].strip()}: rc={rc}")
             sys.exit(0)
         elif arg == "--quota-enforce":
             b, r = quota_enforce()
