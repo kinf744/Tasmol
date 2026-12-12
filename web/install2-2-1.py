@@ -1833,6 +1833,17 @@ if __name__ == "__main__":
 
 def install_openssh():
     sh("apt-get install -y -qq openssh-server 2>/dev/null || true")
+    # Auth mot de passe requise pour les comptes SSH du panel. Le drop-in
+    # 00- passe AVANT 60-cloudimg-settings.conf (premier gagne) qui, sur les
+    # images AWS/Ubuntu cloud, force PasswordAuthentication no et rendait
+    # OpenSSH muet alors que Dropbear (shadow direct) acceptait les comptes.
+    try:
+        Path("/etc/ssh/sshd_config.d/00-kighmu-ssh.conf").write_text(
+            "# Comptes SSH panel : auth par mot de passe (prioritaire sur 60-cloudimg)\n"
+            "PasswordAuthentication yes\nKbdInteractiveAuthentication yes\nPermitRootLogin prohibit-password\n")
+        sh("chmod 644 /etc/ssh/sshd_config.d/00-kighmu-ssh.conf 2>/dev/null || true")
+    except Exception:
+        pass
     sh("systemctl enable ssh 2>/dev/null || true; systemctl restart ssh 2>/dev/null || true")
     for line in ["PermitTunnel yes", "AllowTcpForwarding yes", "MaxSessions 1000", "MaxStartups 10000:30:10000"]:
         key = line.split()[0]
