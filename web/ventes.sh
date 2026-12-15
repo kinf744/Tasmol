@@ -8,13 +8,13 @@ set -Eeuo pipefail
 IFS=$' \t\n'
 
 # ── Auto-install ──────────────────────────────────────────────────────────────
-if [[ "$(readlink -f "$0")" != "/usr/local/bin/ventes" ]]; then
-    cp "$0" /usr/local/bin/ventes
-    chmod 700 /usr/local/bin/ventes
-    ln -sf ventes /usr/local/bin/vetes 2>/dev/null || true
-    ln -sf ventes /usr/local/bin/vestes 2>/dev/null || true
-    ln -sf ventes /usr/local/bin/vente 2>/dev/null || true
-    exec /usr/local/bin/ventes "$@"
+if [[ "$(readlink -f "$0" 2>/dev/null)" != "/usr/local/bin/ventes" ]]; then
+    if [[ -f "$0" && -r "$0" ]]; then
+        cp "$0" /usr/local/bin/ventes
+        chmod 700 /usr/local/bin/ventes
+        for _a in vetes vestes vente; do ln -sf ventes "/usr/local/bin/$_a" 2>/dev/null || true; done
+        exec /usr/local/bin/ventes "$@"
+    fi
 fi
 for _a in vetes vestes vente; do [[ -x "/usr/local/bin/$_a" ]] || ln -sf ventes "/usr/local/bin/$_a" 2>/dev/null || true; done
 
@@ -110,8 +110,8 @@ _pack_token_legacy() {
 # ==============================================================================
 _check_deps() {
     command -v sqlite3 &>/dev/null && return 0
-    apt-get update -qq 2>/dev/null || true
-    apt-get install -y -qq sqlite3 2>/dev/null || true
+    apt-get update -qq || true
+    apt-get install -y -qq sqlite3 || true
     command -v sqlite3 &>/dev/null || { _err "sqlite3 requis."; exit 1; }
 }
 
