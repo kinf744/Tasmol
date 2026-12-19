@@ -119,7 +119,10 @@ public class ProfilsFragment extends Fragment {
             if (acc != null) ApiSession.saveAccountCard(c, acc);
             final JSONObject accFinal = acc;
             final JSONArray cached = ApiSession.configs(c);
-            getActivity().runOnUiThread(() -> render(accFinal, cached));
+            android.content.Activity a = getActivity();
+            if (a != null) {
+                a.runOnUiThread(() -> render(accFinal, cached));
+            }
         });
         PhoHelper.configs(uuid, ApiSession.code(ctx), (r2, e2) -> {
             android.content.Context c = getContext();
@@ -136,7 +139,10 @@ public class ProfilsFragment extends Fragment {
             }
             final JSONArray cfgsFinal = cfgs;
             final JSONObject acc = ApiSession.accountCard(c);
-            getActivity().runOnUiThread(() -> render(acc, cfgsFinal));
+            android.content.Activity a = getActivity();
+            if (a != null) {
+                a.runOnUiThread(() -> render(acc, cfgsFinal));
+            }
         });
     }
 

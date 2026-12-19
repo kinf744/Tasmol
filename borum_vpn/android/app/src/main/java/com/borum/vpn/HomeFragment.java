@@ -134,8 +134,14 @@ public class HomeFragment extends Fragment {
         if (ctx == null) {
             return;
         }
+        if (ring == null || statusText == null || uptimeText == null
+                || downText == null || upText == null || serverText == null
+                || serverType == null) {
+            return;
+        }
         updateApiSection(ctx);
-        boolean hasSelection = !VPNApplication.getInstance().getSelectedIds().isEmpty();
+        VPNApplication appSel = VPNApplication.getInstance();
+        boolean hasSelection = appSel != null && !appSel.getSelectedIds().isEmpty();
         if (removeActiveBtn != null) {
             removeActiveBtn.setVisibility(hasSelection ? View.VISIBLE : View.GONE);
         }
@@ -336,6 +342,7 @@ public class HomeFragment extends Fragment {
         return target;
     }
 
+    /** Lance une mesure si aucune n'est en vol ; le résultat colore la ligne. */
     private void maybeLivePing() {
         if (pingValue == null || livePingBusy || !isAdded()) {
             return;
@@ -346,36 +353,50 @@ public class HomeFragment extends Fragment {
         }
         livePingBusy = true;
         final String tid = target.optString("id", "");
-        TunnelPing.ping(requireContext(), target, (ms, via) -> {
+        final android.content.Context ctx = getContext();
+        if (ctx == null) {
+            livePingBusy = false;
+            return;
+        }
+        TunnelPing.ping(ctx, target, (ms, via) -> {
             livePingBusy = false;
             if (pingValue == null || !isAdded()) {
                 return;
             }
             if (ms >= 0) {
-                if (!tid.isEmpty()) {
+                if (!tid.isEmpty() && VPNApplication.getInstance() != null) {
                     VPNApplication.getInstance().setTunnelPing(tid, ms);
                 }
                 pingValue.setText(ms + " ms");
                 pingValue.setTextColor(androidx.core.content.ContextCompat.getColor(
-                        requireContext(), ms <= PING_GOOD_MS ? R.color.npv_green : R.color.npv_red));
+                        ctx, ms <= PING_GOOD_MS ? R.color.npv_green : R.color.npv_red));
             } else if (ms == -2) {
-
-                pingValue.setText(getString(R.string.home_ping_none));
+                // Serveur UDP-only sans session : rien d'affichable.
+                pingValue.setText(ctx.getString(R.string.home_ping_none));
                 pingValue.setTextColor(androidx.core.content.ContextCompat
-                        .getColor(requireContext(), R.color.npv_dim));
+                        .getColor(ctx, R.color.npv_dim));
             } else {
-
+                // Échec de mesure : on garde la valeur précédente, on réessaime
+                // au prochain tick.
             }
         });
     }
 
     private void pingActive() {
+        android.content.Context ctx = getContext();
+        if (ctx == null || pingBtn == null) {
+            return;
+        }
         pingBtn.setEnabled(false);
         pingBtn.setText("...");
         JSONObject target = null;
-        String active = VPNApplication.getInstance().getActiveTunnelId();
+        String active = null;
+        VPNApplication appActive = VPNApplication.getInstance();
+        if (appActive != null) {
+            active = appActive.getActiveTunnelId();
+        }
         try {
-            String cfgPath = BinaryManager.configPath(requireContext()).getAbsolutePath();
+            String cfgPath = BinaryManager.configPath(ctx).getAbsolutePath();
             JSONArray arr = new JSONArray(VpnlibHelper.listTunnels(cfgPath));
             for (int i = 0; i < arr.length(); i++) {
                 JSONObject t = arr.getJSONObject(i);
@@ -391,23 +412,26 @@ public class HomeFragment extends Fragment {
         if (target == null) {
             pingBtn.setEnabled(true);
             pingBtn.setText("PING");
-            Toast.makeText(getContext(), getString(R.string.home_no_server), Toast.LENGTH_SHORT).show();
+            Toast.makeText(ctx, ctx.getString(R.string.home_no_server), Toast.LENGTH_SHORT).show();
             return;
         }
         final String tid = target.optString("id", "");
         final String label = target.optString("name", "");
-        TunnelPing.ping(requireContext(), target, (ms, via) -> {
+        TunnelPing.ping(ctx, target, (ms, via) -> {
+            if (pingBtn == null) {
+                return;
+            }
             pingBtn.setEnabled(true);
             pingBtn.setText("PING");
             if (ms >= 0) {
-                if (!tid.isEmpty()) {
+                if (!tid.isEmpty() && VPNApplication.getInstance() != null) {
                     VPNApplication.getInstance().setTunnelPing(tid, ms);
                 }
-                Toast.makeText(getContext(), label + ": " + ms + " ms", Toast.LENGTH_SHORT).show();
+                Toast.makeText(ctx, label + ": " + ms + " ms", Toast.LENGTH_SHORT).show();
             } else if (ms == -2) {
-                Toast.makeText(getContext(), getString(R.string.home_ping_udp_hint), Toast.LENGTH_LONG).show();
+                Toast.makeText(ctx, ctx.getString(R.string.home_ping_udp_hint), Toast.LENGTH_LONG).show();
             } else {
-                Toast.makeText(getContext(), getString(R.string.home_ping_failed), Toast.LENGTH_SHORT).show();
+                Toast.makeText(ctx, ctx.getString(R.string.home_ping_failed), Toast.LENGTH_SHORT).show();
             }
         });
     }
@@ -482,11 +506,20 @@ public class HomeFragment extends Fragment {
         if (ctx == null || !ApiSession.isAuthenticated(ctx)) {
             return;
         }
+        String uuid = ApiSession.deviceUuid(ctx);
+        String code = ApiSession.code(ctx);
+        if (uuid == null || uuid.isEmpty() || code == null || code.isEmpty()) {
+            // Credentials absents : le serveur répondrait "Missing uuid/code".
+            if (announce) {
+                Toast.makeText(ctx, "Identifiants manquants : connexion requise",
+                        Toast.LENGTH_SHORT).show();
+            }
+            return;
+        }
         if (announce) {
             Toast.makeText(ctx, "Mise à jour…", Toast.LENGTH_SHORT).show();
         }
-        PhoHelper.configs(ApiSession.deviceUuid(ctx),
-                ApiSession.code(ctx), (resp, err) -> {
+        PhoHelper.configs(uuid, code, (resp, err) -> {
                     android.content.Context c = getContext();
                     if (c == null) {
                         return;

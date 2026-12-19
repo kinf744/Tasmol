@@ -298,8 +298,11 @@ public class BinaryManager {
             return null;
         }
         try {
-            JSONArray arr = new JSONArray(
-                    VpnlibHelper.listTunnels(configPath(ctx).getAbsolutePath()).trim());
+            String tunnelJson = VpnlibHelper.listTunnels(configPath(ctx).getAbsolutePath());
+            if (tunnelJson == null || tunnelJson.trim().isEmpty()) {
+                return null;
+            }
+            JSONArray arr = new JSONArray(tunnelJson.trim());
             for (int i = 0; i < arr.length(); i++) {
                 JSONObject t = arr.optJSONObject(i);
                 if (t != null && id.equals(t.optString("id", ""))) {

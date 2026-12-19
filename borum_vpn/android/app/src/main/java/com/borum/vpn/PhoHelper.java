@@ -119,8 +119,10 @@ public final class PhoHelper {
         });
     }
 
-    public static void vaultPut(android.content.Context ctx, String uuid, String k, String v) {
-        Vpnlib.phoVaultPut(uuid, k, v);
+    public static boolean vaultPut(android.content.Context ctx, String uuid, String k, String v) {
+        // Vpnlib.phoVaultPut renvoie une chaîne : "" en cas de succès,
+        // sinon le message d'erreur. On propage le succès/failure.
+        return Vpnlib.phoVaultPut(uuid, k, v).isEmpty();
     }
 
     public static String vaultGet(String uuid, String k) {

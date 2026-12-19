@@ -1465,14 +1465,27 @@ install_api_server() {
     cat > "$API_DIR/server.py" << 'PYEOF'
 #!/usr/bin/env python3
 """Stivaros activation API (compat EPHANG VPN)."""
-import json, os, sqlite3, sys, threading, time, collections, hashlib
+import json, os, re, sqlite3, sys, threading, time, collections, hashlib
 from datetime import datetime
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+from pathlib import Path
 from urllib.parse import urlparse, parse_qs
 
 
 def _sha256(s):
     return hashlib.sha256(s.encode()).hexdigest()
+
+
+def _read_tz_offset():
+    try:
+        p = Path("/opt/stivaros/tz_offset")
+        if p.exists():
+            s = p.read_text().strip()
+            if re.match(r'^-?[0-9]+$', s):
+                return int(s)
+    except Exception:
+        pass
+    return 0
 
 DB_PATH = os.environ.get("STIVAROS_DB", "/opt/stivaros/stivaros.db")
 
@@ -1543,6 +1556,7 @@ def init_db():
             name TEXT DEFAULT '',
             activation_code TEXT NOT NULL,
             device_install_id TEXT DEFAULT '',
+            allowed_uuids TEXT DEFAULT '',
             app_version TEXT DEFAULT '',
             created_at TEXT DEFAULT (datetime('now')),
             expires_at TEXT,
@@ -1575,14 +1589,32 @@ def init_db():
             proof_sha TEXT NOT NULL DEFAULT '',
             created_at TEXT DEFAULT (datetime('now'))
         );
+        CREATE TABLE IF NOT EXISTS crash_reports (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            uuid TEXT NOT NULL,
+            platform TEXT NOT NULL,          -- 'android' or 'go'
+            app_version TEXT,
+            android_version TEXT,
+            device_model TEXT,
+            crash_type TEXT,                  -- 'crash', 'anr', 'disconnect', 'error', 'exception'
+            crash_message TEXT,
+            stack_trace TEXT,
+            thread_name TEXT,
+            timestamp INTEGER NOT NULL,
+            received_at TEXT DEFAULT (datetime('now')),
+            FOREIGN KEY (uuid) REFERENCES users(uuid)
+        );
+        CREATE INDEX IF NOT EXISTS idx_crash_uuid ON crash_reports(uuid);
+        CREATE INDEX IF NOT EXISTS idx_crash_timestamp ON crash_reports(timestamp);
     """)
     for col, ddl in [("nameserver", "TEXT DEFAULT ''"), ("slowdns_pubkey", "TEXT DEFAULT ''"),
                      ("ssh_user", "TEXT DEFAULT ''"), ("ssh_pass", "TEXT DEFAULT ''"),
                      ("host", "TEXT DEFAULT ''"), ("port_range", "TEXT DEFAULT ''"),
                      ("path", "TEXT DEFAULT ''"), ("ssh_payload", "TEXT DEFAULT ''"),
-                     ("quota_mb", "INTEGER DEFAULT 0"), ("bytes_used", "INTEGER DEFAULT 0")]:
-        # quota_mb/bytes_used ciblent la table users
-        table = "users" if col in ("quota_mb", "bytes_used") else "vpn_configs"
+                     ("quota_mb", "INTEGER DEFAULT 0"), ("bytes_used", "INTEGER DEFAULT 0"),
+                     ("allowed_uuids", "TEXT DEFAULT ''")]:
+        # quota_mb/bytes_used/allowed_uuids ciblent la table users
+        table = "users" if col in ("quota_mb", "bytes_used", "allowed_uuids") else "vpn_configs"
         try:
             conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {ddl}")
         except Exception:
@@ -1625,11 +1657,14 @@ def find_users(identifier):
     ident = (identifier or "").strip()
     conn = get_db()
     rows = list(conn.execute(
-        "SELECT * FROM users WHERE uuid = ? OR device_install_id = ? OR phone = ?",
-        (ident, ident, ident)).fetchall())
+        "SELECT * FROM users WHERE uuid = ? OR device_install_id = ? OR phone = ? OR allowed_uuids = ?",
+        (ident, ident, ident, ident)).fetchall())
     if ident and len(ident) <= 64 and "%" not in ident and "_" not in ident:
         rows += conn.execute(
             "SELECT * FROM users WHERE (',' || device_install_id || ',') LIKE ?",
+            ("%,%" + ident + ",%",)).fetchall()
+        rows += conn.execute(
+            "SELECT * FROM users WHERE (',' || allowed_uuids || ',') LIKE ?",
             ("%,%" + ident + ",%",)).fetchall()
     rows = [dict(r) for r in rows]
     seen, out = set(), []
@@ -1696,10 +1731,12 @@ class APIHandler(BaseHTTPRequestHandler):
         if not user["multi_device"]:
             bound_list = [d.strip().lower()
                           for d in (user["device_install_id"] or "").split(",") if d.strip()]
+            allowed_list = [d.strip().lower()
+                            for d in (user.get("allowed_uuids") or "").split(",") if d.strip()]
+            bound_list.extend(allowed_list)
             if not bound_list:
                 return None, ({"success": False,
-                               "message": "Compte mono-appareil sans appareil lié : "
-                                          "activez-le d'abord depuis votre téléphone"}, 403)
+                               "message": "Compte mono-appareil sans appareil lié ni UUID autorisé"}, 403)
             if uuid.strip().lower() not in bound_list:
                 return None, ({"success": False,
                                "message": "Compte verrouillé sur un autre appareil"}, 403)
@@ -1760,9 +1797,15 @@ class APIHandler(BaseHTTPRequestHandler):
                 }
                 return self._send({"activated": True, "phone": user["phone"],
                                    "name": user["name"], "expires_at": user["expires_at"],
+                                   "server_time": datetime.utcnow().isoformat(),
+                                   "tz_offset": _read_tz_offset(),
                                    "account": account,
                                    "message": "Device is active"})
             return self._send({"activated": False, "message": "Device not found or inactive"}, 404)
+
+        if path == "/api/v1/server/time":
+            return self._send({"server_time": datetime.utcnow().isoformat(),
+                               "tz_offset": _read_tz_offset()})
 
         if path == "/api/v1/user/configs":
             user, err = self._authorized_user(params.get("uuid", [""])[0],
@@ -1784,7 +1827,7 @@ class APIHandler(BaseHTTPRequestHandler):
                 mode_total[m] = mode_total.get(m, 0) + 1
             mode_rank = {}
             for cfg in rows:
-                mode = cfg["mode"] or "xray"
+                mode = cfg["mode"] or cfg["protocol"] or "xray"
                 isp = cfg["isp"] or ""
                 tier = cfg["tier"] or "150"
                 if mode == "zivpn":
@@ -1797,31 +1840,27 @@ class APIHandler(BaseHTTPRequestHandler):
                     label = "WireGuard + SlowDNS"
                 elif mode == "xray" and isp == "orange":
                     label = "Orange Illimité"
-                elif mode == "orange_fast" or (mode == "xray" and isp == "orange_fast"):
+                elif isp == "mtn" and tier == "150":
+                    label = "MTN 150Mo"
+                elif isp == "mtn" and tier == "100":
+                    label = "MTN 100Mo"
+                elif mode == "xray" and isp == "":
+                    label = f"XRAY {tier}Mo"
+                elif mode == "orange_fast":
                     label = "Orange Fast"
                 elif mode == "orange_fast2":
                     label = "Orange Fast 2"
-                elif mode == "xray" and isp == "mtn" and tier == "150":
-                    label = "MTN 150Mo"
-                elif mode == "xray" and isp == "mtn" and tier == "100":
-                    label = "MTN 100Mo"
-                elif mode == "mtn_ssh" and tier == "150":
-                    label = "MTN 150Mo"
-                elif mode == "mtn_ssh" and tier == "100":
-                    label = "MTN 100Mo"
-                elif mode == "" and isp == "mtn" and tier == "150":
-                    label = "MTN 150Mo"
-                elif mode == "" and isp == "mtn" and tier == "100":
-                    label = "MTN 100Mo"
-                elif mode == "mtn_unlimited":
-                    label = "MTN Illimité"
                 elif mode == "orange_fast3":
                     label = "Orange Fast 3"
-                elif mode == "xray" and isp == "":
-                    label = f"XRAY {tier}Mo"
+                elif mode == "orange_fast4":
+                    label = "Orange Fast 4 D"
+                elif mode == "orange_vip":
+                    label = "Orange VIP"
+                elif mode == "mtn_unlimited":
+                    label = "MTN Illimité"
                 else:
                     continue
-                if mode in ("sshslowdns", "v2raydns", "orange_fast3") and mode_total.get(mode, 0) > 1:
+                if mode in ("sshslowdns", "v2raydns") and mode_total.get(mode, 0) > 1:
                     mode_rank[mode] = mode_rank.get(mode, 0) + 1
                     label = f"{label} {mode_rank[mode]}"
                 if label in seen:
@@ -1860,11 +1899,13 @@ class APIHandler(BaseHTTPRequestHandler):
                             entry["wg_remote_dns"] = wg_obj.get("wg_remote_dns", "1.1.1.1,8.8.8.8")
                     except Exception:
                         pass
-                if mode in ("v2raydns", "sshslowdns"):
+                if mode in ("v2raydns", "sshslowdns", "orange_fast3", "orange_fast4") or cfg["protocol"] == "ssh" or cfg["isp"] == "mtn":
                     entry["nameserver"] = cfg["nameserver"] or ""
                     entry["slowdns_pubkey"] = cfg["slowdns_pubkey"] or ""
                     entry["ssh_user"] = cfg["ssh_user"] or ""
                     entry["ssh_pass"] = cfg["ssh_pass"] or ""
+                    entry["ssh_payload"] = cfg["ssh_payload"] or ""
+                    entry["ssh_payload"] = cfg["ssh_payload"] or ""
                 configs.append(entry)
             return self._send({"success": True, "configs": configs})
 
@@ -1873,6 +1914,36 @@ class APIHandler(BaseHTTPRequestHandler):
             count = conn.execute("SELECT COUNT(*) AS c FROM users WHERE active=1").fetchone()["c"]
             conn.close()
             return self._send({"status": "ok", "active_users": count})
+
+        if path == "/api/v1/tunnel/stats":
+            # Récupérer les stats de trafic depuis le manager Go
+            # Le manager Go expose les stats via un fichier JSON ou socket
+            # Pour l'instant, on lit depuis la DB (bytes_used par user)
+            conn = get_db()
+            rows = conn.execute("""
+                SELECT u.id, u.phone, u.name, u.bytes_used, u.quota_mb, u.multi_device
+                FROM users u WHERE u.active=1
+            """).fetchall()
+            conn.close()
+            users = []
+            total_up = 0
+            total_down = 0
+            for r in rows:
+                used = r["bytes_used"] or 0
+                limit = max(0, (r["quota_mb"] or 0)) * 1048576
+                users.append({
+                    "id": r["id"],
+                    "phone": r["phone"],
+                    "name": r["name"],
+                    "bytes_used": used,
+                    "quota_mb": r["quota_mb"] or 0,
+                    "quota_bytes": limit,
+                    "multi_device": r["multi_device"],
+                    "unlimited": (r["quota_mb"] or 0) <= 0,
+                })
+                total_up += 0  # TODO: séparer up/down
+                total_down += used
+            return self._send({"success": True, "users": users, "total_up": total_up, "total_down": total_down})
 
         return self._send({"error": "Not found"}, 404)
 
@@ -1935,11 +2006,11 @@ class APIHandler(BaseHTTPRequestHandler):
                                                   "compte en multi-appareils."},
                                       403)
             else:
-                known = [d.strip().lower() for d in (user["device_install_id"] or "").split(",") if d.strip()]
-                if uuid.lower() not in known:
-                    known.append(uuid.lower())
-                new_iid = ",".join(dict.fromkeys(known))
-                if len(new_iid) > 50000:
+                known = [d.strip() for d in (user["device_install_id"] or "").split(",") if d.strip()]
+                if uuid.lower() not in [d.lower() for d in known]:
+                    known.append(uuid)
+                new_iid = ",".join(known)
+                if len(new_iid) > 2000:
                     conn.close()
                     return self._send({"success": False,
                                        "message": "Trop d'appareils liés à ce compte"}, 403)
@@ -1984,6 +2055,55 @@ class APIHandler(BaseHTTPRequestHandler):
                                "phone": phone, "expires_at": exp,
                                "device_mode": "multi" if user["multi_device"] else "mono"})
 
+        if path == "/api/v1/usage/report":
+            # Recevoir le rapport d'usage depuis l'app Android
+            # Body: {uuid, bytes_up, bytes_down, timestamp}
+            body = self._read_body()
+            uuid = str(body.get("uuid", "")).strip()
+            bytes_up = int(body.get("bytes_up", 0))
+            bytes_down = int(body.get("bytes_down", 0))
+            if not uuid or (bytes_up == 0 and bytes_down == 0):
+                return self._send({"success": False, "message": "Missing fields"}, 400)
+            conn = get_db()
+            # Mettre à jour bytes_used pour l'utilisateur correspondant à l'UUID
+            conn.execute("""
+                UPDATE users SET bytes_used = COALESCE(bytes_used, 0) + ?
+                WHERE uuid = ? AND active = 1
+            """, (bytes_down, uuid))  # On compte le download comme usage principal
+            conn.commit()
+            conn.close()
+            return self._send({"success": True})
+
+        if path == "/api/v1/crash/report":
+            # Recevoir un rapport de crash depuis l'app Android ou le backend Go
+            # Body: {uuid, platform, app_version, android_version, device_model, 
+            #        crash_type, crash_message, stack_trace, thread_name, timestamp}
+            body = self._read_body()
+            uuid = str(body.get("uuid", "")).strip()
+            platform = str(body.get("platform", "")).strip()
+            app_version = str(body.get("app_version", "")).strip()
+            android_version = str(body.get("android_version", "")).strip()
+            device_model = str(body.get("device_model", "")).strip()
+            crash_type = str(body.get("crash_type", "")).strip()
+            crash_message = str(body.get("crash_message", "")).strip()
+            stack_trace = str(body.get("stack_trace", "")).strip()
+            thread_name = str(body.get("thread_name", "")).strip()
+            timestamp = int(body.get("timestamp", 0))
+            
+            if not uuid or not platform or not crash_type or not crash_message or timestamp == 0:
+                return self._send({"success": False, "message": "Missing required fields"}, 400)
+            
+            conn = get_db()
+            conn.execute("""
+                INSERT INTO crash_reports (uuid, platform, app_version, android_version, device_model,
+                    crash_type, crash_message, stack_trace, thread_name, timestamp)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (uuid, platform, app_version, android_version, device_model,
+                  crash_type, crash_message, stack_trace, thread_name, timestamp))
+            conn.commit()
+            conn.close()
+            return self._send({"success": True})
+
         return self._send({"error": "Not found"}, 404)
 
     def log_message(self, fmt, *args):
@@ -2003,12 +2123,15 @@ if __name__ == "__main__":
     print(f"[stivaros-api] HTTP on 0.0.0.0:{port}")
 
     if os.path.exists(cert) and os.path.exists(key):
-        tlsd = ThreadingHTTPServer(("127.0.0.1", tls_port), APIHandler)
-        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-        ctx.load_cert_chain(cert, key)
-        tlsd.socket = ctx.wrap_socket(tlsd.socket, server_side=True)
-        threading.Thread(target=tlsd.serve_forever, daemon=True).start()
-        print(f"[stivaros-api] HTTPS on 127.0.0.1:{tls_port} (HAProxy SNI backend)")
+        try:
+            tlsd = ThreadingHTTPServer(("127.0.0.1", tls_port), APIHandler)
+            ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            ctx.load_cert_chain(cert, key)
+            tlsd.socket = ctx.wrap_socket(tlsd.socket, server_side=True)
+            threading.Thread(target=tlsd.serve_forever, daemon=True).start()
+            print(f"[stivaros-api] HTTPS on 127.0.0.1:{tls_port} (HAProxy SNI backend)")
+        except OSError as e:
+            print(f"[stivaros-api] WARNING: Could not start HTTPS on {tls_port}: {e}")
 
     httpd.serve_forever()
 PYEOF
@@ -3752,11 +3875,14 @@ def nft_ensure_schema():
                  "policy", "accept", ";", "}")
     return True
 
-def nft_sync_ssh(users, state, usage_now):
-    """Règles nft par login + lecture des compteurs -> usage_now[*]["ssh"]."""
+def nft_sync_ssh(users, state, usage_now, extra=None):
+    """Règles nft par login + lecture des compteurs -> usage_now[*]["ssh"].
+    extra: dict {login: uuid} de logins SSH additionnels (ex: Orange VIP
+    "v<random>") a pister par UID en plus des "u<telephone>".
+    """
     import pwd
     if not nft_ensure_schema():
-        return
+        return {}
     wanted = {}   # login -> uid
     for u in users:
         login = "u" + "".join(c for c in (u["phone"] or "") if c.isdigit())
@@ -3766,6 +3892,14 @@ def nft_sync_ssh(users, state, usage_now):
             wanted[login] = pwd.getpwnam(login).pw_uid
         except KeyError:
             continue
+    if extra:
+        for login in extra:
+            if login in wanted:
+                continue
+            try:
+                wanted[login] = pwd.getpwnam(login).pw_uid
+            except KeyError:
+                continue
     existing = {}  # login -> {"handle": h, "bytes": b} (somme in+out)
     for hook in ("output", "input"):
         try:
@@ -3812,11 +3946,12 @@ def nft_sync_ssh(users, state, usage_now):
                     comment[len(NFT_COMMENT_PREFIX):] not in wanted:
                 _nft("delete", "rule", "inet", NFT_TABLE, hook,
                      "handle", str(rule.get("handle")))
-    # Attribuer les octets aux comptes.
+    # Attribuer les octets aux comptes (SSH classique "u<telephone>").
     for u in users:
         login = "u" + "".join(c for c in (u["phone"] or "") if c.isdigit())
         if login in existing:
             usage_now.setdefault(u["uuid"], {})["ssh"] = existing[login]["bytes"]
+    return existing
 
 def main():
     conn = sqlite3.connect(DB)
@@ -3833,6 +3968,9 @@ def main():
     if os.path.exists(V2RAY):
         for uuid, total in stats_query_v2ray(V2RAY, "127.0.0.1:10087").items():
             usage_now.setdefault(uuid, {})["v2ray"] = total
+    if os.path.exists(XRAY) and os.path.exists("/etc/stivaros-xray-warp/config.json"):
+        for uuid, total in stats_query_xray(XRAY, "127.0.0.1:10089").items():
+            usage_now.setdefault(uuid, {})["warp"] = total
     # ZIVPN: compteurs natifs par mot de passe -> retrouver l'uuid.
     # Instance dédiée stivaros (5668) d'abord, puis instance partagée
     # (5667) en complément : la valeur d'un mot de passe présent dans les
@@ -3866,7 +4004,23 @@ def main():
         pass
 
     # SSH (ssh_slowdns / ssh direct): compteurs nftables par UID.
-    nft_sync_ssh(users, state, usage_now)
+    # Orange VIP (config 10): pister aussi les utilisateurs "v<random>"
+    # créés par compte pour un suivi quota individuel par compte.
+    vip_extra = {}
+    try:
+        for ssh_user, uuid in conn.execute(
+            "SELECT v.ssh_user, u.uuid FROM vpn_configs v"
+            " JOIN users u ON v.user_id = u.id"
+            " WHERE v.mode='orange_vip' AND v.ssh_user != ''").fetchall():
+            vip_extra[ssh_user] = uuid
+    except Exception:
+        pass
+    existing = nft_sync_ssh(users, state, usage_now, extra=vip_extra)
+    # Attribution Orange VIP sous une cle distincte (evite d'ecraser "ssh"
+    # quand un compte cumule sshslowdns + Orange VIP).
+    for ssh_user, uuid in vip_extra.items():
+        if ssh_user in existing:
+            usage_now.setdefault(uuid, {})["ssh_vip"] = existing[ssh_user]["bytes"]
 
     # Accumulation delta (compteurs remis à 0 au restart du tunnel).
     for uuid, per in usage_now.items():
