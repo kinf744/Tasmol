@@ -348,50 +348,36 @@ public class HomeFragment extends Fragment {
         }
         livePingBusy = true;
         final String tid = target.optString("id", "");
-        final android.content.Context ctx = getContext();
-        if (ctx == null) {
-            livePingBusy = false;
-            return;
-        }
-        TunnelPing.ping(ctx, target, (ms, via) -> {
+        TunnelPing.ping(requireContext(), target, (ms, via) -> {
             livePingBusy = false;
             if (pingValue == null || !isAdded()) {
                 return;
             }
             if (ms >= 0) {
-                if (!tid.isEmpty() && VPNApplication.getInstance() != null) {
+                if (!tid.isEmpty()) {
                     VPNApplication.getInstance().setTunnelPing(tid, ms);
                 }
                 pingValue.setText(ms + " ms");
                 pingValue.setTextColor(androidx.core.content.ContextCompat.getColor(
-                        ctx, ms <= PING_GOOD_MS ? R.color.npv_green : R.color.npv_red));
+                        requireContext(), ms <= PING_GOOD_MS ? R.color.npv_green : R.color.npv_red));
             } else if (ms == -2) {
-                // Serveur UDP-only sans session : rien d'affichable.
-                pingValue.setText(ctx.getString(R.string.home_ping_none));
+
+                pingValue.setText(getString(R.string.home_ping_none));
                 pingValue.setTextColor(androidx.core.content.ContextCompat
-                        .getColor(ctx, R.color.npv_dim));
+                        .getColor(requireContext(), R.color.npv_dim));
             } else {
-                // Échec de mesure : on garde la valeur précédente, on réessaime
-                // au prochain tick.
+
             }
         });
     }
 
     private void pingActive() {
-        android.content.Context ctx = getContext();
-        if (ctx == null || pingBtn == null) {
-            return;
-        }
         pingBtn.setEnabled(false);
         pingBtn.setText("...");
         JSONObject target = null;
-        String active = null;
-        VPNApplication appActive = VPNApplication.getInstance();
-        if (appActive != null) {
-            active = appActive.getActiveTunnelId();
-        }
+        String active = VPNApplication.getInstance().getActiveTunnelId();
         try {
-            String cfgPath = BinaryManager.configPath(ctx).getAbsolutePath();
+            String cfgPath = BinaryManager.configPath(requireContext()).getAbsolutePath();
             JSONArray arr = new JSONArray(VpnlibHelper.listTunnels(cfgPath));
             for (int i = 0; i < arr.length(); i++) {
                 JSONObject t = arr.getJSONObject(i);
@@ -407,26 +393,23 @@ public class HomeFragment extends Fragment {
         if (target == null) {
             pingBtn.setEnabled(true);
             pingBtn.setText("PING");
-            Toast.makeText(ctx, ctx.getString(R.string.home_no_server), Toast.LENGTH_SHORT).show();
+            Toast.makeText(getContext(), getString(R.string.home_no_server), Toast.LENGTH_SHORT).show();
             return;
         }
         final String tid = target.optString("id", "");
         final String label = target.optString("name", "");
-        TunnelPing.ping(ctx, target, (ms, via) -> {
-            if (pingBtn == null) {
-                return;
-            }
+        TunnelPing.ping(requireContext(), target, (ms, via) -> {
             pingBtn.setEnabled(true);
             pingBtn.setText("PING");
             if (ms >= 0) {
-                if (!tid.isEmpty() && VPNApplication.getInstance() != null) {
+                if (!tid.isEmpty()) {
                     VPNApplication.getInstance().setTunnelPing(tid, ms);
                 }
-                Toast.makeText(ctx, label + ": " + ms + " ms", Toast.LENGTH_SHORT).show();
+                Toast.makeText(getContext(), label + ": " + ms + " ms", Toast.LENGTH_SHORT).show();
             } else if (ms == -2) {
-                Toast.makeText(ctx, ctx.getString(R.string.home_ping_udp_hint), Toast.LENGTH_LONG).show();
+                Toast.makeText(getContext(), getString(R.string.home_ping_udp_hint), Toast.LENGTH_LONG).show();
             } else {
-                Toast.makeText(ctx, ctx.getString(R.string.home_ping_failed), Toast.LENGTH_SHORT).show();
+                Toast.makeText(getContext(), getString(R.string.home_ping_failed), Toast.LENGTH_SHORT).show();
             }
         });
     }
