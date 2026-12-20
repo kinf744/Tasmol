@@ -59,7 +59,8 @@ public class AuthActivity extends AppCompatActivity {
             phoneInput.setText(ApiSession.phone(this));
             codeInput.setText(ApiSession.code(this));
             String exp = ApiSession.expiresAt(this);
-            statusText.setText("Connecté à l'API" + (exp.isEmpty() ? "" : " — expire: " + exp));
+            statusText.setText("Connecté à l'API"
+                    + ((exp == null || exp.isEmpty()) ? "" : " — expire: " + exp));
             statusText.setTextColor(getColor(R.color.npv_green));
             validateBtn.setText("RE-VALIDER");
             

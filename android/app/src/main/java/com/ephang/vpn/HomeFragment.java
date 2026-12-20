@@ -326,18 +326,22 @@ public class HomeFragment extends Fragment {
         }
         final String tid = target.optString("id", "");
         final String label = target.optString("name", "");
-        TunnelPing.ping(requireContext(), target, (ms, via) -> {
+        final android.content.Context ctx = getContext();
+        if (ctx == null) {
+            return;
+        }
+        TunnelPing.ping(ctx, target, (ms, via) -> {
             pingBtn.setEnabled(true);
             pingBtn.setText("PING");
             if (ms >= 0) {
                 if (!tid.isEmpty()) {
                     VPNApplication.getInstance().setTunnelPing(tid, ms);
                 }
-                Toast.makeText(getContext(), label + ": " + ms + " ms", Toast.LENGTH_SHORT).show();
+                Toast.makeText(ctx, label + ": " + ms + " ms", Toast.LENGTH_SHORT).show();
             } else if (ms == -2) {
-                Toast.makeText(getContext(), "UDP-only server and VPN not connected: connect first, then PING shows live latency.", Toast.LENGTH_LONG).show();
+                Toast.makeText(ctx, "UDP-only server and VPN not connected: connect first, then PING shows live latency.", Toast.LENGTH_LONG).show();
             } else {
-                Toast.makeText(getContext(), "Ping failed", Toast.LENGTH_SHORT).show();
+                Toast.makeText(ctx, "Ping failed", Toast.LENGTH_SHORT).show();
             }
         });
     }
@@ -422,11 +426,20 @@ public class HomeFragment extends Fragment {
         if (!hosts.isEmpty()) {
             PhoHelper.setApiHosts(hosts);
         }
+        String uuid = ApiSession.deviceUuid(getContext());
+        String code = ApiSession.code(getContext());
+        if (uuid == null || uuid.isEmpty() || code == null || code.isEmpty()) {
+            // Credentials absents : le serveur répondrait "Missing uuid/code".
+            if (announce) {
+                Toast.makeText(getContext(), "Identifiants manquants : connexion requise",
+                        Toast.LENGTH_SHORT).show();
+            }
+            return;
+        }
         if (announce) {
             Toast.makeText(getContext(), "Mise à jour…", Toast.LENGTH_SHORT).show();
         }
-        PhoHelper.configs(ApiSession.deviceUuid(requireContext()),
-                ApiSession.code(requireContext()), (resp, err) -> {
+        PhoHelper.configs(uuid, code, (resp, err) -> {
                     if (getContext() == null) {
                         return;
                     }

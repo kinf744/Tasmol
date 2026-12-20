@@ -20,7 +20,7 @@ final class CrashShare {
 
     
     static boolean publishToDownload(Context ctx, String name, String content) {
-        if (ctx == null) {
+        if (ctx == null || content == null) {
             return false;
         }
         byte[] bytes = content.getBytes(StandardCharsets.UTF_8);

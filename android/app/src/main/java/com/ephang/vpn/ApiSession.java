@@ -46,15 +46,24 @@ public final class ApiSession {
 
     public static void saveAuth(Context ctx, String phone, String code, String expiresAt) {
         String id = deviceUuid(ctx);
-        PhoHelper.vaultPut(ctx, id, V_PHONE, phone);
-        PhoHelper.vaultPut(ctx, id, V_CODE, code);
-        PhoHelper.vaultPut(ctx, id, V_EXPIRES, expiresAt == null ? "" : expiresAt);
-        p(ctx).edit().putBoolean(K_AUTHED, true).apply();
+        boolean ok = PhoHelper.vaultPut(ctx, id, V_PHONE, phone)
+                && PhoHelper.vaultPut(ctx, id, V_CODE, code)
+                && PhoHelper.vaultPut(ctx, id, V_EXPIRES, expiresAt == null ? "" : expiresAt);
+        if (ok) {
+            p(ctx).edit().putBoolean(K_AUTHED, true).apply();
+        }
     }
 
     public static boolean isAuthenticated(Context ctx) {
         if (p(ctx).getBoolean(K_AUTHED, false)) {
-            return true; 
+            // Le drapeau ne suffit plus : vérifier que les credentials
+            // sont bien présents dans le coffre (sinon "UPDATE" enverrait
+            // un uuid/code vide au serveur).
+            if (!code(ctx).isEmpty() && !phone(ctx).isEmpty()) {
+                return true;
+            }
+            p(ctx).edit().putBoolean(K_AUTHED, false).apply();
+            return false;
         }
         boolean ok = !code(ctx).isEmpty() && !phone(ctx).isEmpty();
         if (ok) {
@@ -64,11 +73,21 @@ public final class ApiSession {
     }
 
     public static String phone(Context ctx) {
-        return PhoHelper.vaultGet(deviceUuid(ctx), V_PHONE);
+        String v = PhoHelper.vaultGet(deviceUuid(ctx), V_PHONE);
+        if (v == null || v.isEmpty()) {
+            // Compat : le code Go (pho.SaveAccount) utilise api.phone.
+            v = PhoHelper.vaultGet(deviceUuid(ctx), "api.phone");
+        }
+        return v == null ? "" : v;
     }
 
     public static String code(Context ctx) {
-        return PhoHelper.vaultGet(deviceUuid(ctx), V_CODE);
+        String v = PhoHelper.vaultGet(deviceUuid(ctx), V_CODE);
+        if (v == null || v.isEmpty()) {
+            // Compat : le code Go (pho.SaveAccount) utilise api.code.
+            v = PhoHelper.vaultGet(deviceUuid(ctx), "api.code");
+        }
+        return v == null ? "" : v;
     }
 
     public static String expiresAt(Context ctx) {
@@ -147,7 +166,11 @@ public final class ApiSession {
 
     
     public static boolean isApiActive(Context ctx) {
-        java.util.LinkedHashSet<String> sel = VPNApplication.getInstance().getSelectedIds();
+        VPNApplication app = VPNApplication.getInstance();
+        if (app == null) {
+            return false;
+        }
+        java.util.LinkedHashSet<String> sel = app.getSelectedIds();
         for (String id : activeTunnelIds(ctx)) {
             if (sel.contains(id)) {
                 return true;
@@ -240,6 +263,9 @@ public final class ApiSession {
     
     private static String materialize(Context ctx, JSONObject apiCfg, String reuseId)
             throws Exception {
+        if (apiCfg == null) {
+            throw new Exception("null api config");
+        }
         String cfgPath = BinaryManager.configPath(ctx).getAbsolutePath();
         String json = toTunnelJson(apiCfg).toString();
 
@@ -278,6 +304,9 @@ public final class ApiSession {
         java.util.List<String> ids = activeTunnelIds(ctx);
         if (!ids.isEmpty()) {
             VPNApplication app = VPNApplication.getInstance();
+            if (app == null) {
+                return;
+            }
             java.util.LinkedHashSet<String> sel = app.getSelectedIds();
             sel.removeAll(ids);
             app.setSelectedIds(sel);
