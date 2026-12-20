@@ -134,11 +134,6 @@ public class HomeFragment extends Fragment {
         if (ctx == null) {
             return;
         }
-        if (ring == null || statusText == null || uptimeText == null
-                || downText == null || upText == null || serverText == null
-                || serverType == null) {
-            return;
-        }
         updateApiSection(ctx);
         VPNApplication appSel = VPNApplication.getInstance();
         boolean hasSelection = appSel != null && !appSel.getSelectedIds().isEmpty();
