@@ -119,7 +119,7 @@ public class ProfilsFragment extends Fragment {
             if (acc != null) ApiSession.saveAccountCard(c, acc);
             final JSONObject accFinal = acc;
             final JSONArray cached = ApiSession.configs(c);
-            android.content.Activity a = getActivity();
+            android.app.Activity a = getActivity();
             if (a != null) {
                 a.runOnUiThread(() -> render(accFinal, cached));
             }
@@ -139,7 +139,7 @@ public class ProfilsFragment extends Fragment {
             }
             final JSONArray cfgsFinal = cfgs;
             final JSONObject acc = ApiSession.accountCard(c);
-            android.content.Activity a = getActivity();
+            android.app.Activity a = getActivity();
             if (a != null) {
                 a.runOnUiThread(() -> render(acc, cfgsFinal));
             }
