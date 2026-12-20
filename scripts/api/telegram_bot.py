@@ -2,7 +2,7 @@
 # ════════════════════════════════════════════════════════════════════════════
 # STIVAROS VPN — Bot Telegram (gestion complète style stivaros.sh)
 # ════════════════════════════════════════════════════════════════════════════
-import json, os, sqlite3, sys, subprocess, html, uuid, random, re
+import json, sqlite3, sys, subprocess, html, uuid, random, re
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -94,11 +94,27 @@ def db():
     conn.row_factory = sqlite3.Row
     return conn
 
+def ensure_schema():
+    """Ajoute les colonnes manquantes aux tables users (idempotent)."""
+    conn = db()
+    cur = conn.cursor()
+    for ddl in [
+        "ALTER TABLE users ADD COLUMN allowed_uuids TEXT DEFAULT ''",
+        "ALTER TABLE users ADD COLUMN multi_device INTEGER NOT NULL DEFAULT 0",
+        "ALTER TABLE users ADD COLUMN account_type TEXT DEFAULT 'jours'",
+    ]:
+        try:
+            cur.execute(ddl)
+            conn.commit()
+        except Exception:
+            pass
+    conn.close()
+
 def fmt_bytes(b):
     b = float(b or 0)
     for u in ("o", "Ko", "Mo", "Go", "To"):
         if b < 1024 or u == "To":
-            return f"{int(b)} {u}" if u == "o" else f"{b:.1f} {u}"
+            return f"{b:.1f} {u}"
         b /= 1024
 
 def get_tz_offset():
@@ -107,14 +123,14 @@ def get_tz_offset():
             s = TZ_OFFSET_FILE.read_text().strip()
             if re.match(r'^-?[0-9]+$', s):
                 return int(s)
-    except:
+    except Exception:
         pass
     try:
         out = subprocess.check_output(["date", "+%z"], text=True).strip()
         sign = 1 if out[0] == '+' else -1
         hh = int(out[1:3]); mm = int(out[3:5])
         return sign * (hh + mm/60)
-    except:
+    except Exception:
         return 0
 
 def apply_tz_offset_date(days=None, hours=None):
@@ -130,19 +146,26 @@ def apply_tz_offset_date(days=None, hours=None):
             if off != 0:
                 dt = dt + timedelta(hours=off)
             return dt.strftime("%Y-%m-%d %H:%M:%S")
-    except:
+    except Exception:
         pass
+    off = get_tz_offset()
     if days is not None:
-        return (datetime.utcnow() + timedelta(days=int(days))).strftime("%Y-%m-%d")
+        dt = datetime.utcnow() + timedelta(days=int(days))
+        if off != 0:
+            dt = dt + timedelta(hours=off)
+        return dt.strftime("%Y-%m-%d")
     if hours is not None:
-        return (datetime.utcnow() + timedelta(hours=int(hours))).strftime("%Y-%m-%d %H:%M:%S")
+        dt = datetime.utcnow() + timedelta(hours=int(hours))
+        if off != 0:
+            dt = dt + timedelta(hours=off)
+        return dt.strftime("%Y-%m-%d %H:%M:%S")
     return datetime.utcnow().strftime("%Y-%m-%d")
 
 def orange_host_get():
     try:
         if ORANGE_HOST_FILE.exists():
             return ORANGE_HOST_FILE.read_text().strip()
-    except:
+    except Exception:
         pass
     return ""
 
@@ -150,7 +173,7 @@ def orange_fast_host_get():
     try:
         if ORANGE_FAST_HOST_FILE.exists():
             return ORANGE_FAST_HOST_FILE.read_text().strip()
-    except:
+    except Exception:
         pass
     return ""
 
@@ -158,7 +181,7 @@ def orange_fast2_host_get():
     try:
         if ORANGE_FAST2_HOST_FILE.exists():
             return ORANGE_FAST2_HOST_FILE.read_text().strip()
-    except:
+    except Exception:
         pass
     return ""
 
@@ -166,7 +189,7 @@ def orange_fast3_host_get():
     try:
         if ORANGE_FAST3_HOST_FILE.exists():
             return ORANGE_FAST3_HOST_FILE.read_text().strip()
-    except:
+    except Exception:
         pass
     return ORANGE_FAST3_ADDR
 
@@ -174,7 +197,7 @@ def orange_fast3_user_get():
     try:
         if ORANGE_FAST3_USER_FILE.exists():
             return ORANGE_FAST3_USER_FILE.read_text().strip()
-    except:
+    except Exception:
         pass
     return ORANGE_FAST3_USER
 
@@ -182,7 +205,7 @@ def orange_fast3_pass_get():
     try:
         if ORANGE_FAST3_PASS_FILE.exists():
             return ORANGE_FAST3_PASS_FILE.read_text().strip()
-    except:
+    except Exception:
         pass
     return ORANGE_FAST3_PASS
 
@@ -190,7 +213,7 @@ def orange_fast3_payload_get():
     try:
         if ORANGE_FAST3_PAYLOAD_FILE.exists():
             return ORANGE_FAST3_PAYLOAD_FILE.read_text().strip()
-    except:
+    except Exception:
         pass
     return ORANGE_FAST3_PAYLOAD_DEFAULT
 
@@ -198,7 +221,7 @@ def orange_fast4_host_get():
     try:
         if ORANGE_FAST4_HOST_FILE.exists():
             return ORANGE_FAST4_HOST_FILE.read_text().strip()
-    except:
+    except Exception:
         pass
     return ORANGE_FAST4_ADDR
 
@@ -206,7 +229,7 @@ def orange_fast4_user_get():
     try:
         if ORANGE_FAST4_USER_FILE.exists():
             return ORANGE_FAST4_USER_FILE.read_text().strip()
-    except:
+    except Exception:
         pass
     return ORANGE_FAST4_USER
 
@@ -214,7 +237,7 @@ def orange_fast4_pass_get():
     try:
         if ORANGE_FAST4_PASS_FILE.exists():
             return ORANGE_FAST4_PASS_FILE.read_text().strip()
-    except:
+    except Exception:
         pass
     return ORANGE_FAST4_PASS
 
@@ -222,7 +245,7 @@ def orange_fast4_payload_get():
     try:
         if ORANGE_FAST4_PAYLOAD_FILE.exists():
             return ORANGE_FAST4_PAYLOAD_FILE.read_text().strip()
-    except:
+    except Exception:
         pass
     return ORANGE_FAST4_PAYLOAD_DEFAULT
 
@@ -230,7 +253,7 @@ def mtn_unlimited_host_get():
     try:
         if MTN_UNLIMITED_HOST_FILE.exists():
             return MTN_UNLIMITED_HOST_FILE.read_text().strip()
-    except:
+    except Exception:
         pass
     return ""
 
@@ -239,7 +262,7 @@ def get_domain():
         p = Path("/etc/xray/domain")
         if p.exists():
             return p.read_text().strip()
-    except:
+    except Exception:
         pass
     return ""
 
@@ -488,7 +511,7 @@ async def text_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         try:
             qv = float(str(text).replace(',', '.'))
             if qv < 0: raise ValueError
-            quota_mb = int(round(qv * 1024))
+            quota_mb = round(qv * 1024)
         except Exception:
             await update.message.reply_text("❌ Quota invalide. Ex: 0, 0.15, 10\nRéessayez :")
             return
@@ -525,13 +548,13 @@ async def text_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     raise ValueError
                 for p in parts:
                     n = int(p)
-                    if n < 1 or n > 9:
+                    if n < 1 or n > 10:
                         raise ValueError
                 context.user_data["cfg_sel"] = ",".join(str(int(p)) for p in parts)
             except Exception:
                 await update.message.reply_text(
-                    "❌ Sélection invalide. Utilisez des numéros entre 1 et 8 séparés par des virgules "
-                    "(ex: 2,4,5,6,8) ou 0 pour tout.\nRéessayez :")
+                    "❌ Sélection invalide. Utilisez des numéros entre 1 et 10 séparés par des virgules "
+                    "(ex: 2,4,5,6,8,10) ou 0 pour tout.\nRéessayez :")
                 return
         context.user_data["create_step"] = "duree"
         ctype = context.user_data.get("create_type", "jours")
@@ -557,7 +580,7 @@ async def text_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         multi = context.user_data.get("multi_device", 0)
         quota_mb = context.user_data.get("quota_mb", 0)
         cfg_sel = context.user_data.get("cfg_sel", "0")
-        qstr = "Illimité" if quota_mb == 0 else f"{quota_mb/1024.0:.2f} Go".rstrip('0').rstrip('.') + " Go"
+        qstr = "Illimité" if quota_mb == 0 else f"{quota_mb/1024.0:.2f} Go"
         await update.message.reply_text(
             f"✅ Durée enregistrée : {text} {unite}\n\nÉtape 8/8 — Récapitulatif :\n• Type : {'Compte normal' if ctype == 'jours' else 'Compte TEST'}\n• Nom : {html.escape(nom)}\n• Téléphone : {tel}\n• Appareils : {'Multi' if multi else 'Mono'}\n• Quota : {qstr}\n• Configs : {cfg_sel}\n• Durée : {text} {unite}\n\nEnvoyez <b>OUI</b> pour confirmer, <b>NON</b> pour annuler.",
             parse_mode="HTML")
@@ -578,7 +601,7 @@ async def text_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
             gb = float(str(text).replace(',', '.'))
             if gb < 0:
                 raise ValueError
-            quota_mb = int(gb * 1024)
+            quota_mb = round(gb * 1024)
         except Exception:
             await update.message.reply_text("❌ Quota invalide. Ex: 0, 0.15, 10\nRéessayez :", reply_markup=BACK_KB)
             return
@@ -632,7 +655,7 @@ async def text_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 "❌ Format invalide. Utilisez : <code>Go, YYYY-MM-DD</code>\nExemple : <code>10, 2026-12-31</code>\nRéessayez :",
                 parse_mode="HTML", reply_markup=BACK_KB)
             return
-        quota_mb = int(gb * 1024)
+        quota_mb = round(gb * 1024)
         new_date = parts[1]
         ids = context.user_data.get("quota_ids", [])
         if not ids:
@@ -664,13 +687,10 @@ async def finaliser_creation_full(update: Update, context: ContextTypes.DEFAULT_
         cur = conn.cursor()
         try:
             cur.execute("ALTER TABLE users ADD COLUMN allowed_uuids TEXT DEFAULT ''"); conn.commit()
-        except: pass
+        except Exception:pass
         try:
             cur.execute("ALTER TABLE users ADD COLUMN multi_device INTEGER NOT NULL DEFAULT 0"); conn.commit()
-        except: pass
-        try:
-            cur.execute("ALTER TABLE users ADD COLUMN account_type TEXT DEFAULT 'jours'"); conn.commit()
-        except: pass
+        except Exception:pass
         uid = str(uuid.uuid4())
         code = gen_code()
         if ctype == "jours":
@@ -703,26 +723,27 @@ async def finaliser_creation_full(update: Update, context: ContextTypes.DEFAULT_
         try:
             out = subprocess.check_output(["hostname", "-I"], text=True)
             server_addr = domain or out.split()[0]
-        except:
+        except Exception:
             server_addr = domain or "127.0.0.1"
         xray_uuid = str(uuid.uuid4())
         zivpn_pass = gen_pass(12)
         ssh_pass = gen_pass(12)
         try:
             ns4 = (SLOWDNS_DIR / "ns4.conf").read_text().strip().splitlines()[0]
-        except:
+        except Exception:
             try: ns4 = (SLOWDNS_DIR / "ns.conf").read_text().strip().splitlines()[0]
-            except: ns4 = ""
+            except Exception:ns4 = ""
         try:
             nv4 = (SLOWDNS_DIR / "nv4.conf").read_text().strip().splitlines()[0]
-        except:
+        except Exception:
             try: nv4 = (SLOWDNS_DIR / "nv4/ns.conf").read_text().strip().splitlines()[0]
-            except: nv4 = ""
+            except Exception:nv4 = ""
         try:
             dnstt_pub = (SLOWDNS_DIR / "server.pub").read_text().strip().replace('\n','').replace('\r','')
-        except:
+        except Exception:
             dnstt_pub = ""
-        ssh_user = "u" + ''.join(re.findall(r'\d', tel)) or ("u" + str(random.randint(100000,999999)))
+        digits = ''.join(re.findall(r'\d', tel))
+        ssh_user = ("u" + digits) if digits else ("u" + str(random.randint(100000,999999)))
         sql_list = []
         # cfg_0 = Toutes : toutes les variantes. Sinon : une seule config par
         # option choisie (évite l'affichage de configs non demandées dans l'app).
@@ -750,8 +771,6 @@ async def finaliser_creation_full(update: Update, context: ContextTypes.DEFAULT_
             of3_pass = orange_fast3_pass_get()
             of3_payload = orange_fast3_payload_get()
             sql_list.append(f"INSERT INTO vpn_configs (user_id, server_address, server_port, protocol, transport, tls, sni, host, isp, mode, tier, xray_uuid, path, ssh_user, ssh_pass, ssh_payload) SELECT id, '{sqlq(of3_addr)}', {ORANGE_FAST3_PORT}, 'ssh', 'tcp', 0, '{sqlq(of3_addr)}', '{sqlq(of3_addr)}', 'orange_fast3', 'orange_fast3', '0', '{sqlq(ORANGE_FAST3_UUID)}', '{sqlq(ORANGE_FAST3_PATH)}', '{sqlq(of3_user)}', '{sqlq(of3_pass)}', '{sqlq(of3_payload)}' FROM users WHERE uuid='{sqlq(uid)}';")
-            if all_configs:
-                sql_list.append(f"INSERT INTO vpn_configs (user_id, server_address, server_port, protocol, transport, tls, sni, host, isp, mode, tier, xray_uuid, path, ssh_user, ssh_pass, ssh_payload) SELECT id, '{sqlq(of3_addr)}', {ORANGE_FAST3_PORT}, 'ssh', 'tcp', 0, '{sqlq(of3_addr)}', '{sqlq(of3_addr)}', 'orange_fast3', 'orange_fast3', '0', '{sqlq(ORANGE_FAST3_UUID)}', '{sqlq(ORANGE_FAST3_PATH)}', '{sqlq(of3_user)}', '{sqlq(of3_pass)}', '{sqlq(of3_payload)}' FROM users WHERE uuid='{sqlq(uid)}';")
 
         # 9) Orange Fast 4 D (SSH, 1 profil)
         if want_orange_fast4:
@@ -782,14 +801,9 @@ async def finaliser_creation_full(update: Update, context: ContextTypes.DEFAULT_
         # 3) SSH + SlowDNS
         if want_sshdns:
             sql_list.append(f"INSERT INTO vpn_configs (user_id, server_address, server_port, protocol, transport, tls, sni, host, isp, mode, tier, xray_uuid, nameserver, slowdns_pubkey, ssh_user, ssh_pass) SELECT id, '{sqlq(server_addr)}', 22, 'ssh', 'dnstt', 0, '{sqlq(server_addr)}', '{sqlq(server_addr)}', '', 'sshslowdns', '150', '{sqlq(xray_uuid)}', '{sqlq(ns4)}', '{sqlq(dnstt_pub)}', '{sqlq(ssh_user)}', '{sqlq(ssh_pass)}' FROM users WHERE uuid='{sqlq(uid)}';")
-            if all_configs:
-                sql_list.append(f"INSERT INTO vpn_configs (user_id, server_address, server_port, protocol, transport, tls, sni, host, isp, mode, tier, xray_uuid, nameserver, slowdns_pubkey, ssh_user, ssh_pass) SELECT id, '{sqlq(server_addr)}', 22, 'ssh', 'dnstt', 0, '{sqlq(server_addr)}', '{sqlq(server_addr)}', '', 'sshslowdns', '150', '{sqlq(xray_uuid)}', '{sqlq(ns4)}', '{sqlq(dnstt_pub)}', '{sqlq(ssh_user)}', '{sqlq(ssh_pass)}' FROM users WHERE uuid='{sqlq(uid)}';")
 
         # 4) V2Ray + SlowDNS
         if want_v2dns:
-            sql_list.append(f"INSERT INTO vpn_configs (user_id, server_address, server_port, protocol, transport, tls, sni, host, isp, mode, tier, xray_uuid, nameserver, slowdns_pubkey) SELECT id, '{sqlq(server_addr)}', {V2RAY_PORT}, 'vless', 'dnstt', 0, '{sqlq(server_addr)}', '{sqlq(server_addr)}', '', 'v2raydns', '150', '{sqlq(xray_uuid)}', '{sqlq(nv4)}', '{sqlq(dnstt_pub)}' FROM users WHERE uuid='{sqlq(uid)}';")
-            if all_configs:
-                sql_list.append(f"INSERT INTO vpn_configs (user_id, server_address, server_port, protocol, transport, tls, sni, host, isp, mode, tier, xray_uuid, nameserver, slowdns_pubkey) SELECT id, '{sqlq(server_addr)}', {V2RAY_PORT}, 'vless', 'dnstt', 0, '{sqlq(server_addr)}', '{sqlq(server_addr)}', '', 'v2raydns', '150', '{sqlq(xray_uuid)}', '{sqlq(nv4)}', '{sqlq(dnstt_pub)}' FROM users WHERE uuid='{sqlq(uid)}';")
             sql_list.append(f"INSERT INTO vpn_configs (user_id, server_address, server_port, protocol, transport, tls, sni, host, isp, mode, tier, xray_uuid, nameserver, slowdns_pubkey) SELECT id, '{sqlq(server_addr)}', {V2RAY_PORT}, 'vless', 'dnstt', 0, '{sqlq(server_addr)}', '{sqlq(server_addr)}', '', 'v2raydns', '150', '{sqlq(xray_uuid)}', '{sqlq(nv4)}', '{sqlq(dnstt_pub)}' FROM users WHERE uuid='{sqlq(uid)}';")
         conn = db(); cur = conn.cursor()
         try:
@@ -798,28 +812,28 @@ async def finaliser_creation_full(update: Update, context: ContextTypes.DEFAULT_
         finally: conn.close()
         try:
             if want_sshdns:
-                subprocess.run(["useradd","-M","-N","-s","/usr/sbin/nologin",ssh_user], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                subprocess.run(["useradd","-M","-N","-s","/usr/sbin/nologin",ssh_user], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
                 p=subprocess.Popen(["chpasswd"], stdin=subprocess.PIPE); p.communicate(input=f"{ssh_user}:{ssh_pass}\n".encode())
-                subprocess.run(["chage","-E",expires.split()[0],ssh_user], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        except: pass
+                subprocess.run(["chage","-E",expires.split()[0],ssh_user], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+        except Exception:pass
         try:
             for ovip_user, ovip_pass in context.user_data.get("_ovip_users", []):
-                subprocess.run(["useradd","-m","-s","/bin/bash",ovip_user], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                subprocess.run(["useradd","-m","-s","/bin/bash",ovip_user], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
                 p=subprocess.Popen(["chpasswd"], stdin=subprocess.PIPE); p.communicate(input=f"{ovip_user}:{ovip_pass}\n".encode())
-        except: pass
+        except Exception:pass
         try:
             if want_zivpn and ZIVPN_USER_FILE.parent.exists():
                 ZIVPN_USER_FILE.parent.mkdir(parents=True, exist_ok=True)
                 with open(ZIVPN_USER_FILE,"a") as f: f.write(f"{uid}|{zivpn_pass}|{expires}\n")
-                subprocess.run(["systemctl","restart","stivaros-zivpn"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        except: pass
+                subprocess.run(["systemctl","restart","stivaros-zivpn"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+        except Exception:pass
         try:
-            if want_xray: subprocess.run(["systemctl","reload-or-restart","xray"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        except: pass
+            if want_xray: subprocess.run(["systemctl","reload-or-restart","xray"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+        except Exception:pass
         # Synchroniser Xray et V2Ray avec les UUIDs actifs (y compris le nouveau compte)
         try:
             subprocess.run(["bash", "/opt/stivaros/stivaros.sh", "--sync-only"],
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
         except Exception:
             pass
         context.user_data.clear()
@@ -827,6 +841,9 @@ async def finaliser_creation_full(update: Update, context: ContextTypes.DEFAULT_
         if want_xray: msg += "\n• XRAY : inclus"
         if want_xray: msg += "\n• MTN 150Mo/100Mo : inclus"
         if want_orange_fast: msg += "\n• Orange Fast : inclus"
+        if want_orange_fast2: msg += "\n• Orange Fast 2 : inclus"
+        if want_orange_fast3: msg += "\n• Orange Fast 3 : inclus"
+        if want_orange_vip: msg += "\n• Orange VIP : inclus"
         if want_mtn_unlimited: msg += "\n• MTN Illimité : inclus"
         if want_zivpn: msg += "\n• ZIVPN : inclus"
         if want_sshdns: msg += "\n• SSH + SlowDNS : inclus"
@@ -990,17 +1007,17 @@ async def status_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
         conn.close()
         try:
             upt=subprocess.check_output(["uptime","-p"],text=True).strip()
-        except: upt="N/A"
+        except Exception:upt="N/A"
         try:
             disk=subprocess.check_output(["df","-h","/"],text=True).strip().splitlines()[-1]
             disk_parts=disk.split()
             disk_info=f"{disk_parts[3]} libre / {disk_parts[1]} total ({disk_parts[4]} utilisé)" if len(disk_parts)>=5 else "N/A"
-        except: disk_info="N/A"
+        except Exception:disk_info="N/A"
         try:
             mem=subprocess.check_output(["free","-h"],text=True).strip().splitlines()[1]
             mem_parts=mem.split()
             mem_info=f"{mem_parts[3]} libre / {mem_parts[1]} total" if len(mem_parts)>=4 else "N/A"
-        except: mem_info="N/A"
+        except Exception:mem_info="N/A"
         await update.message.reply_text(
             f"📊 <b>État du panel Stivaros</b>\n\n"
             f"🖥 <b>Système</b>\n"
@@ -1025,8 +1042,8 @@ async def services_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     lines=["🔧 <b>État des services</b>\n"]; ok=0
     for s in services:
         try:
-            r=subprocess.run(["systemctl","is-active",s], capture_output=True, text=True, timeout=5); active=r.stdout.strip()=="active"
-        except: active=False
+            r=subprocess.run(["systemctl","is-active",s], capture_output=True, text=True, timeout=5, check=False); active=r.stdout.strip()=="active"
+        except Exception:active=False
         lines.append(f"{'🟢' if active else '🔴'} {s}")
         if active: ok+=1
     lines.append(f"\n✅ {ok}/{len(services)} actifs")
@@ -1088,8 +1105,8 @@ async def liste_services(q,context):
     lines=["🔧 <b>État des services</b>\n"]; ok=0
     for s in services:
         try:
-            r=subprocess.run(["systemctl","is-active",s], capture_output=True, text=True, timeout=5); active=r.stdout.strip()=="active"
-        except: active=False
+            r=subprocess.run(["systemctl","is-active",s], capture_output=True, text=True, timeout=5, check=False); active=r.stdout.strip()=="active"
+        except Exception:active=False
         lines.append(f"{'🟢' if active else '🔴'} {s}")
         if active: ok+=1
     lines.append(f"\n✅ {ok}/{len(services)} actifs")
@@ -1098,7 +1115,7 @@ async def liste_services(q,context):
 async def etat_vps(q,context):
     try:
         try: upt=subprocess.check_output(["uptime","-p"],text=True).strip()
-        except: upt="N/A"
+        except Exception:upt="N/A"
         conn=db(); total=conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]; active=conn.execute("SELECT COUNT(*) FROM users WHERE active=1").fetchone()[0]; conn.close()
         await q.edit_message_text(f"🖥 <b>État VPS</b>\n\n• Uptime : {upt}\n• Comptes totaux : {total}\n• Comptes actifs : {active}\n• Heure : {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}", reply_markup=BACK_KB, parse_mode="HTML")
     except Exception as e:
@@ -1109,6 +1126,7 @@ def main():
     if not token:
         print("Aucun token configuré"); sys.exit(1)
     # Nettoyage automatique des comptes TEST expirés au démarrage du bot
+    ensure_schema()
     cleanup_expired_tests_auto()
     app=Application.builder().token(token).build()
     app.add_handler(CommandHandler("start",start))

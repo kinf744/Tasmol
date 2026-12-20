@@ -145,7 +145,7 @@ detect_tz_offset() {
     local mm="${offset_raw:3:2}"
     local sign_val=1
     [[ "$sign" == "-" ]] && sign_val=-1
-    echo $((sign_val * (10#$hh + 10#$mm / 60)))
+    echo $((sign_val * ((10#$hh * 60 + 10#$mm) / 60)))
 }
 
 # Lit le decalage configure (fichier) ou detecte automatiquement.
@@ -354,6 +354,9 @@ warn()  { echo -e "${YELLOW}[!]${NC} $1"; log "WARN $1"; }
 error() { echo -e "${RED}[✗]${NC} $1" >&2; log "ERR  $1"; }
 info()  { echo -e "${CYAN}[i]${NC} $1"; log "INFO $1"; }
 die()   { error "$1"; exit 1; }
+
+# ── Cadres d'affichage (réussite) ──────────────────────────────────
+success() { echo -e "${GREEN}[✓]${NC} $1"; log "OK   $1"; }
 
 # ── Cadres d'interface (refonte UI v2.1) ───────────────────────────────
 # Toutes les fonctions d'affichage uniquement: aucune logique n'est touchée.
@@ -827,7 +830,7 @@ with open("/etc/xray/config.json") as f:
 clients = [{"id": u, "email": u, "level": 0} for u in uuids]
 for ib in cfg.get("inbounds", []):
     if ib.get("protocol") == "vless":
-        ib["settings"]["clients"] = clients
+        ib.setdefault("settings", {})["clients"] = clients
 tmp = "/etc/xray/config.json.tmp"
 with open(tmp, "w") as f:
     json.dump(cfg, f, indent=2)
@@ -866,7 +869,7 @@ install_zivpn() {
   "listen": ":$ZIVPN_PORT",
   "cert": "$ZIVPN_HOME/zivpn.crt",
   "key": "$ZIVPN_HOME/zivpn.key",
-  "obfs": "hu\`\`hqb\`c",
+  "obfs": "hu\`\`hqb\`\`c",
   "recv_window_conn": 15728640,
   "recv_window_client": 67108864,
   "disable_mtu_discovery": false,
@@ -973,7 +976,7 @@ zivpn_update_passwords() {
     # survivre. Les passwords stivaros expirés/supprimés sont retirés, les
     # autres préservés. Idem pour la map quota.
     STIVAROS_DB="$DB_PATH" ZIVPN_USERS="$ZIVPN_USER_FILE" \
-        python3 - "$ZIVPN_CONFIG" "$tmp" << 'PYEOF' 2>/dev/null
+        python3 - "$ZIVPN_CONFIG" "$tmp" << 'PYEOF'
 import json, os, sqlite3, sys
 
 cfg_path, tmp = sys.argv[1], sys.argv[2]
@@ -1038,7 +1041,7 @@ try:
     for pw, mb in rows:
         if pw and mb and mb > 0:
             # zivpn exige un entier ("1GB", jamais "1.0GB").
-            quota[pw] = f"{(mb + 1023) // 1024}GB"
+            quota[pw] = f"{mb // 1024}GB"
             seen.add(pw)
     for pw in [p for p in quota if p in stale]:
         del quota[pw]
@@ -1200,7 +1203,7 @@ with open(conf) as f:
     cfg = json.load(f)
 for ib in cfg.get("inbounds", []):
     if ib.get("tag") == "VLESS-TCP":
-        ib["settings"]["clients"] = clients
+        ib.setdefault("settings", {})["clients"] = clients
 tmp = conf + ".tmp"
 with open(tmp, "w") as f:
     json.dump(cfg, f, indent=2)
@@ -1411,8 +1414,7 @@ if target:
     open(cfg_path, "w").write(cfg)
     print("patched")
 PYEOF
-    local out=$?
-    if [[ $out -eq 0 ]] && grep -q "stivaros_api" "$cfg"; then
+    if grep -q "stivaros_api" "$cfg"; then
         haproxy -c -f "$cfg" &>/dev/null && systemctl restart haproxy \
             && info "HAProxy: api-v1.kingom.ggff.net -> API (:443)"
     fi
@@ -1443,7 +1445,7 @@ frontend stivaros_api_tls
 EOF
     fi
     # Le backend doit être http propre même si créé par haproxy_wire_api.
-    if grep -q $'backend stivaros_api\n    server' "$cfg"; then
+    if grep -q '^backend stivaros_api$' "$cfg"; then
         python3 - << 'PYEOF'
 p = "/etc/haproxy/haproxy.cfg"
 s = open(p).read()
@@ -1905,7 +1907,6 @@ class APIHandler(BaseHTTPRequestHandler):
                     entry["ssh_user"] = cfg["ssh_user"] or ""
                     entry["ssh_pass"] = cfg["ssh_pass"] or ""
                     entry["ssh_payload"] = cfg["ssh_payload"] or ""
-                    entry["ssh_payload"] = cfg["ssh_payload"] or ""
                 configs.append(entry)
             return self._send({"success": True, "configs": configs})
 
@@ -2060,8 +2061,11 @@ class APIHandler(BaseHTTPRequestHandler):
             # Body: {uuid, bytes_up, bytes_down, timestamp}
             body = self._read_body()
             uuid = str(body.get("uuid", "")).strip()
-            bytes_up = int(body.get("bytes_up", 0))
-            bytes_down = int(body.get("bytes_down", 0))
+            try:
+                bytes_up = int(body.get("bytes_up", 0))
+                bytes_down = int(body.get("bytes_down", 0))
+            except (TypeError, ValueError):
+                return self._send({"success": False, "message": "Invalid numeric fields"}, 400)
             if not uuid or (bytes_up == 0 and bytes_down == 0):
                 return self._send({"success": False, "message": "Missing fields"}, 400)
             conn = get_db()
@@ -2088,7 +2092,10 @@ class APIHandler(BaseHTTPRequestHandler):
             crash_message = str(body.get("crash_message", "")).strip()
             stack_trace = str(body.get("stack_trace", "")).strip()
             thread_name = str(body.get("thread_name", "")).strip()
-            timestamp = int(body.get("timestamp", 0))
+            try:
+                timestamp = int(body.get("timestamp", 0))
+            except (TypeError, ValueError):
+                return self._send({"success": False, "message": "Invalid timestamp"}, 400)
             
             if not uuid or not platform or not crash_type or not crash_message or timestamp == 0:
                 return self._send({"success": False, "message": "Missing required fields"}, 400)
@@ -2428,10 +2435,6 @@ mtn_unlimited_host_delete() {
 
 orange_fast4_config_get() {
     [[ -f "$ORANGE_FAST4_HOST_FILE" ]] && head -1 "$ORANGE_FAST4_HOST_FILE" | tr -d '[:space:]' || true
-}
-
-orange_vip_config_get() {
-    [[ -f "${ORANGE_VIP_HOST_FILE:-}" ]] && head -1 "${ORANGE_VIP_HOST_FILE}" | tr -d '[:space:]' || true
 }
 
 orange_fast4_user_get() {
@@ -2941,7 +2944,6 @@ create_user() {
     # Le compte SSH Linux porte le téléphone normalisé (chiffres seuls,
     # useradd n'accepte ni '+' ni espaces) avec préfixe alpha: useradd
     # refuse les noms 100% numériques ("invalid user name").
-    local ssh_user="u${phone#+}"
     ssh_user="u$(printf '%s' "$phone" | tr -dc '0-9')"
 
     local e_name e_phone e_srv e_ns4 e_nv4 e_pub e_sshuser
@@ -3100,10 +3102,10 @@ SQL
         error "Orange Fast 2 : $cnt_orange_fast2/1 configs insérées — famille incomplète"; ok_cfgs=0
     fi
     if (( want_orange_fast3 )) && (( cnt_orange_fast3 < 2 )); then
-    if (( want_orange_fast4 )) && (( cnt_orange_fast4 < 2 )); then
-        error "Orange Fast 4 D : $cnt_orange_fast4/2 configs inseres — famille incomplete"; ok_cfgs=0
-    fi
         error "Orange Fast 3 : $cnt_orange_fast3/2 configs insérées — famille incomplète"; ok_cfgs=0
+    fi
+    if (( want_orange_fast4 )) && (( cnt_orange_fast4 < 2 )); then
+        error "Orange Fast 4 D : $cnt_orange_fast4/2 configs inserées — famille incomplète"; ok_cfgs=0
     fi
     if (( want_orange_fast4 )) && (( cnt_orange_fast4 < 2 )); then
         error "Orange Fast 4 D : $cnt_orange_fast4/2 configs insérées — famille incomplète"; ok_cfgs=0
@@ -4107,12 +4109,13 @@ EOF
 }
 
 fmt_bytes() {
-    python3 -c "
-b=float('$1' or 0)
-for u in ('o','Ko','Mo','Go','To'):
-    if b < 1024 or u=='To':
-        print(f'{b:.1f} {u}' if u!='o' else f'{int(b)} o'); break
-    b/=1024"
+    python3 -c '
+import sys
+b=float(sys.argv[1]) if len(sys.argv)>1 and sys.argv[1] else 0
+for u in ("o","Ko","Mo","Go","To"):
+    if b < 1024 or u=="To":
+        print(f"{b:.1f} {u}" if u!="o" else f"{int(b)} o"); break
+    b/=1024' "$1"
 }
 
 # Affiche nom / expiration / consommation quota par compte.

@@ -440,7 +440,6 @@ class APIHandler(BaseHTTPRequestHandler):
                     entry["ssh_user"] = cfg["ssh_user"] or ""
                     entry["ssh_pass"] = cfg["ssh_pass"] or ""
                     entry["ssh_payload"] = cfg["ssh_payload"] or ""
-                    entry["ssh_payload"] = cfg["ssh_payload"] or ""
                 configs.append(entry)
             return self._send({"success": True, "configs": configs})
 
@@ -595,8 +594,11 @@ class APIHandler(BaseHTTPRequestHandler):
             # Body: {uuid, bytes_up, bytes_down, timestamp}
             body = self._read_body()
             uuid = str(body.get("uuid", "")).strip()
-            bytes_up = int(body.get("bytes_up", 0))
-            bytes_down = int(body.get("bytes_down", 0))
+            try:
+                bytes_up = int(body.get("bytes_up", 0))
+                bytes_down = int(body.get("bytes_down", 0))
+            except (TypeError, ValueError):
+                return self._send({"success": False, "message": "Invalid numeric fields"}, 400)
             if not uuid or (bytes_up == 0 and bytes_down == 0):
                 return self._send({"success": False, "message": "Missing fields"}, 400)
             conn = get_db()
@@ -623,7 +625,10 @@ class APIHandler(BaseHTTPRequestHandler):
             crash_message = str(body.get("crash_message", "")).strip()
             stack_trace = str(body.get("stack_trace", "")).strip()
             thread_name = str(body.get("thread_name", "")).strip()
-            timestamp = int(body.get("timestamp", 0))
+            try:
+                timestamp = int(body.get("timestamp", 0))
+            except (TypeError, ValueError):
+                return self._send({"success": False, "message": "Invalid timestamp"}, 400)
             
             if not uuid or not platform or not crash_type or not crash_message or timestamp == 0:
                 return self._send({"success": False, "message": "Missing required fields"}, 400)
