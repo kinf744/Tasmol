@@ -709,6 +709,32 @@
                     android:layout_marginStart="8dp"
                     android:text="OK" />
             </LinearLayout>
+        <!-- Hôte API -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <EditText
+                android:id="@+id/settings_api_host"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:hint="https://&lt;IP_VPS&gt;:9443"
+                android:inputType="textUri"
+                android:textColor="@color/npv_text"
+                android:textColorHint="@color/npv_dim"
+                android:typeface="monospace" />
+
+            <Button
+                android:id="@+id/settings_save_api_host"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:text="OK" />
+        </LinearLayout>
         </LinearLayout>
 
 
