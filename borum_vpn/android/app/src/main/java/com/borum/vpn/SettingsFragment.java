@@ -196,6 +196,23 @@ public class SettingsFragment extends Fragment {
             });
         }
 
+        EditText apiHost = v.findViewById(R.id.settings_api_host);
+        if (apiHost != null) {
+            apiHost.setText(PhoHelper.getApiHosts());
+        }
+        View saveApiHost = v.findViewById(R.id.settings_save_api_host);
+        if (saveApiHost != null && apiHost != null) {
+            saveApiHost.setOnClickListener(view -> {
+                String h = apiHost.getText().toString().trim();
+                if (!h.isEmpty()) {
+                    PhoHelper.setApiHosts(h);
+                    toast("Hôte API enregistré");
+                } else {
+                    toast("Hôte API vide");
+                }
+            });
+        }
+
         v.findViewById(R.id.settings_reset).setOnClickListener(view ->
                 new AlertDialog.Builder(requireContext())
                         .setTitle("Réinitialiser les réglages ?")

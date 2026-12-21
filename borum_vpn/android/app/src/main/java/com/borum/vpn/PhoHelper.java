@@ -1,5 +1,7 @@
 package com.borum.vpn;
 
+import android.content.Context;
+import android.content.SharedPreferences;
 import android.os.Handler;
 import android.os.Looper;
 
@@ -14,6 +16,13 @@ public final class PhoHelper {
     private static final ExecutorService IO = Executors.newCachedThreadPool();
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static boolean ready = false;
+    private static android.content.Context appCtx;
+
+    private static final String K_API_HOSTS = "api_hosts";
+
+    private static SharedPreferences p(Context ctx) {
+        return ctx.getSharedPreferences("borum_api_prefs", Context.MODE_PRIVATE);
+    }
 
     private static final String SEC_BLOCKED = "Environnement non autorisé";
 
@@ -37,7 +46,20 @@ public final class PhoHelper {
             return;
         }
         ready = true;
+        appCtx = ctx.getApplicationContext();
         Vpnlib.phoInit(ctx.getFilesDir().getAbsolutePath() + "/pho");
+    }
+
+    public static void setApiHosts(String hosts) {
+        Vpnlib.phoSetAPIHosts(hosts);
+        p(appCtx).edit().putString(K_API_HOSTS, hosts).apply();
+    }
+
+    public static String getApiHosts() {
+        if (appCtx == null) {
+            return "";
+        }
+        return p(appCtx).getString(K_API_HOSTS, "");
     }
 
     public static void selfCheck(Callback cb) {

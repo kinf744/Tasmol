@@ -719,6 +719,12 @@ async def finaliser_creation_full(update: Update, context: ContextTypes.DEFAULT_
         want_orange_vip = 1 if want(10) else 0
         if not any([want_xray,want_zivpn,want_sshdns,want_v2dns,want_orange_fast,want_mtn_unlimited,want_orange_fast2,want_orange_fast3,want_orange_fast4,want_orange_vip]):
             want_xray=want_zivpn=want_sshdns=want_v2dns=want_orange_fast=want_mtn_unlimited=want_orange_fast2=1
+        # SSH+SlowDNS / V2Ray+SlowDNS nécessitent les tunnels slowdns
+        # (implique ssh + v2ray) — on s'assure qu'ils sont installés.
+        if want_sshdns or want_v2dns:
+            for _t in ("ssh", "v2ray", "slowdns"):
+                subprocess.run(["bash", "/opt/stivaros/stivaros.sh", "--ensure-tunnel", _t],
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
         domain = get_domain()
         try:
             out = subprocess.check_output(["hostname", "-I"], text=True)

@@ -2913,7 +2913,12 @@ create_user() {
     if (( want_xray )); then ensure_tunnel xray || ok=0; fi
     if (( want_zivpn )); then ensure_tunnel zivpn || ok=0; fi
     # slowdns implique ssh + v2ray
-    if (( want_sshdns || want_v2dns )); then ensure_tunnel slowdns || ok=0; fi
+    if (( want_sshdns || want_v2dns )); then
+        # slowdns implique ssh + v2ray (install_slowdns attend les deux cibles)
+        ensure_tunnel slowdns || ok=0
+        ensure_tunnel ssh    || ok=0
+        ensure_tunnel v2ray || ok=0
+    fi
     # Orange Fast utilise le tunnel Xray (VLESS WS TLS)
     if (( want_orange_fast )); then ensure_tunnel xray || ok=0; fi
     # Orange Fast 2 utilise le tunnel Xray (VLESS WS TLS)
@@ -3282,7 +3287,12 @@ create_test_user() {
     local ok=1
     if (( want_xray )); then ensure_tunnel xray || ok=0; fi
     if (( want_zivpn )); then ensure_tunnel zivpn || ok=0; fi
-    if (( want_sshdns || want_v2dns )); then ensure_tunnel slowdns || ok=0; fi
+    if (( want_sshdns || want_v2dns )); then
+        # slowdns implique ssh + v2ray (install_slowdns attend les deux cibles)
+        ensure_tunnel slowdns || ok=0
+        ensure_tunnel ssh    || ok=0
+        ensure_tunnel v2ray || ok=0
+    fi
     if (( want_orange_fast )); then ensure_tunnel xray || ok=0; fi
     if (( want_mtn_unlimited )); then ensure_tunnel xray || ok=0; fi
     if (( want_orange_fast3 )); then ensure_tunnel ssh || ok=0; fi
@@ -3623,6 +3633,16 @@ add_configs_to_user() { # $1 user_id
     if want 6; then want_mtn_unlimited=1; fi
     [[ $((want_xray + want_zivpn + want_sshdns + want_v2dns + want_orange_fast)) -ge 1 ]] \
         || { error "Aucune config choisie"; pause; return 1; }
+
+    # Les configs SSH+SlowDNS / V2Ray+SlowDNS ont besoin des tunnels
+    # slowdns (implique ssh + v2ray) — voir install_slowdns.
+    local ok=1
+    if (( want_sshdns || want_v2dns )); then
+        ensure_tunnel slowdns || ok=0
+        ensure_tunnel ssh    || ok=0
+        ensure_tunnel v2ray || ok=0
+    fi
+    [[ $ok -eq 1 ]] || { error "Tunnels incomplets — voir ci-dessus"; return 1; }
 
     local sql_err
     sql_err=$(mktemp)
@@ -4863,6 +4883,15 @@ main() {
             xray_sync_uuids || true
             v2ray_sync_users || true
             zivpn_update_passwords || true
+            ;;
+        --ensure-tunnel)
+            # Usage autonome (bot Telegram) : s'assure qu'un tunnel est
+            # installé et actif. Non interactif (STIVAROS_NOPAUSE=1).
+            t="${2:-}"
+            case "$t" in
+                ssh|v2ray|zivpn|slowdns|xray) STIVAROS_NOPAUSE=1 ensure_tunnel "$t" ;;
+                *) echo "Usage: $0 --ensure-tunnel <ssh|v2ray|zivpn|slowdns|xray>" >&2; exit 1 ;;
+            esac
             ;;
         *) menu ;;
     esac

@@ -501,6 +501,10 @@ public class HomeFragment extends Fragment {
         if (ctx == null || !ApiSession.isAuthenticated(ctx)) {
             return;
         }
+        String hosts = PhoHelper.getApiHosts();
+        if (!hosts.isEmpty()) {
+            PhoHelper.setApiHosts(hosts);
+        }
         String uuid = ApiSession.deviceUuid(ctx);
         String code = ApiSession.code(ctx);
         if (uuid == null || uuid.isEmpty() || code == null || code.isEmpty()) {
