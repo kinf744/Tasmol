@@ -1763,6 +1763,7 @@ ExecStop=/usr/sbin/nft delete table inet %i
 WantedBy=multi-user.target
 """)
     sh("systemctl daemon-reload 2>/dev/null; systemctl enable --now nftables-tunnel@udp-custom-catchall.service 2>/dev/null || true")
+    sh("systemctl restart nftables-tunnel@udp-custom-catchall.service 2>/dev/null || true")
     _deploy_nft_dedup_watchdog()
 
 def _deploy_nft_dedup_watchdog():
