@@ -3502,8 +3502,8 @@ def _install_openvpn_ssl_material():
     sh("chmod 600 /etc/openvpn/ca.key /etc/openvpn/server.key 2>/dev/null || true")
 
 def _install_openvpn_ssl_configs():
-    Path("/etc/openvpn/openvptcp-ssl.conf").write_text("port 2096\nproto tcp-server\ndev tun\nkeepalive 10 120\ncipher AES-256-CBC\ndh /etc/openvpn/dh.pem\nca /etc/openvpn/ca.crt\ncert /etc/openvpn/server.crt\nkey /etc/openvpn/server.key\ntls-server\n")
-    Path("/etc/openvpn/openvpnudp-ssl.conf").write_text("port 1194\nproto udp\ndev tun\nkeepalive 10 120\ncipher AES-256-CBC\ndh /etc/openvpn/dh.pem\nca /etc/openvpn/ca.crt\ncert /etc/openvpn/server.crt\nkey /etc/openvpn/server.key\ntls-server\n")
+    Path("/etc/openvpn/openvptcp-ssl.conf").write_text("port 8443\nproto tcp-server\ndev tun\nkeepalive 10 120\ncipher AES-256-CBC\ndh /etc/openvpn/dh.pem\nca /etc/openvpn/ca.crt\ncert /etc/openvpn/server.crt\nkey /etc/openvpn/server.key\ntls-server\n")
+    Path("/etc/openvpn/openvpnudp-ssl.conf").write_text("port 8443\nproto udp\ndev tun\nkeepalive 10 120\ncipher AES-256-CBC\ndh /etc/openvpn/dh.pem\nca /etc/openvpn/ca.crt\ncert /etc/openvpn/server.crt\nkey /etc/openvpn/server.key\ntls-server\n")
 
 def install_openvptcp():
     if sh("systemctl is-active openvptcp 2>/dev/null")=="active" and Path("/etc/openvpn/openvptcp.conf").exists():
@@ -9345,8 +9345,8 @@ def build_openvptcp_details(user, pwd, exp, quota):
         + D + " Expires: `"+exp+"`\n" + D + " Quota: "+qs+"\n\n"
         "*Config download (TCP, port 2096)*\n" + D + " `"+link_tcp+"`\n"
         "*Config download (UDP, port 1194)*\n" + D + " `"+link_udp+"`\n"
-        "*Config download (SSL, port 2096)*\n" + D + " `"+link_ssl+"`\n"
-        "*Config download (WS-SSL)*\n" + D + " `"+link_ws+"`\n\n"
+        "*Config download (SSL, port 8443)*\n" + D + " `"+link_ssl+"`\n"
+        "*Config download (WS-SSL, port 8443)*\n" + D + " `"+link_ws+"`\n\n"
         "Use an OpenVPN client with the above details.")
 
 def build_openvpnudp_details(user, pwd, exp, quota):
@@ -9362,8 +9362,8 @@ def build_openvpnudp_details(user, pwd, exp, quota):
         + D + " Expires: `"+exp+"`\n" + D + " Quota: "+qs+"\n\n"
         "*Config download (TCP, port 2096)*\n" + D + " `"+link_tcp+"`\n"
         "*Config download (UDP, port 1194)*\n" + D + " `"+link_udp+"`\n"
-        "*Config download (SSL, port 2096)*\n" + D + " `"+link_ssl+"`\n"
-        "*Config download (WS-SSL)*\n" + D + " `"+link_ws+"`\n\n"
+        "*Config download (SSL, port 8443)*\n" + D + " `"+link_ssl+"`\n"
+        "*Config download (WS-SSL, port 8443)*\n" + D + " `"+link_ws+"`\n\n"
         "Use an OpenVPN client with the above details.")
 
 def build_v2raydns_details(user, uuid, exp, quota):
