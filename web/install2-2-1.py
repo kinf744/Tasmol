@@ -3497,7 +3497,14 @@ def install_openvptcp():
     if sh("command -v openvpn 2>/dev/null") == "":
         print(f" {C['RED']}✗ OpenVPN (paquet apt) requis pour TCP 2096.{C['RST']}");return
     Path("/etc/openvpn").mkdir(parents=True, exist_ok=True)
-    Path("/etc/openvpn/openvptcp.conf").write_text("port 2096\nproto tcp\ndev tun\ntopology subnet\nserver 10.8.0.0 255.255.255.0\nkeepalive 10 120\n")
+    dh_path = Path("/etc/openvpn/dh.pem")
+    if not dh_path.exists():
+        sh("openssl dhparam -out /etc/openvpn/dh.pem 2048 2>/dev/null || true")
+    static_key_path = Path("/etc/openvpn/static.key")
+    if not static_key_path.exists():
+        sh("openvpn --genkey > /etc/openvpn/static.key 2>/dev/null || true")
+    sh("chmod 600 /etc/openvpn/static.key /etc/openvpn/dh.pem 2>/dev/null || true")
+    Path("/etc/openvpn/openvptcp.conf").write_text("port 2096\nproto tcp-server\ndev tun\nkeepalive 10 120\ncipher AES-256-CBC\ndh /etc/openvpn/dh.pem\nsecret /etc/openvpn/static.key\n")
     svc = """[Unit]
 Description=OpenVPN TCP (port 2096)
 After=network-online.target
@@ -3506,7 +3513,7 @@ StartLimitIntervalSec=0
 StartLimitBurst=0
 [Service]
 Type=simple
-ExecStart=/usr/bin/openvpn --config /etc/openvpn/openvptcp.conf
+ExecStart=/usr/sbin/openvpn --config /etc/openvpn/openvptcp.conf
 Restart=always
 RestartSec=2
 LimitNOFILE=1048576
@@ -3536,7 +3543,14 @@ def install_openvpnudp():
     if sh("command -v openvpn 2>/dev/null") == "":
         print(f" {C['RED']}✗ OpenVPN (paquet apt) requis pour UDP 1194.{C['RST']}");return
     Path("/etc/openvpn").mkdir(parents=True, exist_ok=True)
-    Path("/etc/openvpn/openvpnudp.conf").write_text("port 1194\nproto udp\ndev tun\ntopology subnet\nserver 10.8.0.0 255.255.255.0\nkeepalive 10 120\n")
+    dh_path = Path("/etc/openvpn/dh.pem")
+    if not dh_path.exists():
+        sh("openssl dhparam -out /etc/openvpn/dh.pem 2048 2>/dev/null || true")
+    static_key_path = Path("/etc/openvpn/static.key")
+    if not static_key_path.exists():
+        sh("openvpn --genkey > /etc/openvpn/static.key 2>/dev/null || true")
+    sh("chmod 600 /etc/openvpn/static.key /etc/openvpn/dh.pem 2>/dev/null || true")
+    Path("/etc/openvpn/openvpnudp.conf").write_text("port 1194\nproto udp\ndev tun\nkeepalive 10 120\ncipher AES-256-CBC\ndh /etc/openvpn/dh.pem\nsecret /etc/openvpn/static.key\n")
     svc = """[Unit]
 Description=OpenVPN UDP (port 1194)
 After=network-online.target
@@ -3545,7 +3559,7 @@ StartLimitIntervalSec=0
 StartLimitBurst=0
 [Service]
 Type=simple
-ExecStart=/usr/bin/openvpn --config /etc/openvpn/openvpnudp.conf
+ExecStart=/usr/sbin/openvpn --config /etc/openvpn/openvpnudp.conf
 Restart=always
 RestartSec=2
 LimitNOFILE=1048576
@@ -3575,6 +3589,7 @@ def install_openvpn():
 def uninstall_openvpn():
     uninstall_openvptcp()
     uninstall_openvpnudp()
+    sh("rm -rf /etc/openvpn 2>/dev/null || true")
 
 def install_zivpn():
     if sh("command -v zivpn 2>/dev/null") != "" and Path("/etc/systemd/system/zivpn.service").exists():
