@@ -3488,6 +3488,23 @@ def uninstall_hysteria():
     sh("systemctl daemon-reload 2>/dev/null || true")
     print(f" {C['GREEN']}✔ Hysteria désinstallé.{C['RST']}")
 
+def _install_openvpn_ssl_material():
+    Path("/etc/openvpn").mkdir(parents=True, exist_ok=True)
+    ca_key = Path("/etc/openvpn/ca.key")
+    ca_crt = Path("/etc/openvpn/ca.crt")
+    srv_key = Path("/etc/openvpn/server.key")
+    srv_crt = Path("/etc/openvpn/server.crt")
+    if not ca_crt.exists():
+        sh("openssl req -x509 -newkey rsa:2048 -nodes -keyout /etc/openvpn/ca.key -out /etc/openvpn/ca.crt -subj /CN=OpenVPN-CA -days 3650 2>/dev/null || true")
+    if not srv_crt.exists():
+        sh("openssl req -newkey rsa:2048 -nodes -keyout /etc/openvpn/server.key -out /tmp/oasn.csr -subj /CN=localhost 2>/dev/null || true")
+        sh("openssl x509 -req -in /tmp/oasn.csr -CA /etc/openvpn/ca.crt -CAkey /etc/openvpn/ca.key -CAcreateserial -out /etc/openvpn/server.crt -days 3650 2>/dev/null || true")
+    sh("chmod 600 /etc/openvpn/ca.key /etc/openvpn/server.key 2>/dev/null || true")
+
+def _install_openvpn_ssl_configs():
+    Path("/etc/openvpn/openvptcp-ssl.conf").write_text("port 2096\nproto tcp-server\ndev tun\nkeepalive 10 120\ncipher AES-256-CBC\ndh /etc/openvpn/dh.pem\nca /etc/openvpn/ca.crt\ncert /etc/openvpn/server.crt\nkey /etc/openvpn/server.key\ntls-server\n")
+    Path("/etc/openvpn/openvpnudp-ssl.conf").write_text("port 1194\nproto udp\ndev tun\nkeepalive 10 120\ncipher AES-256-CBC\ndh /etc/openvpn/dh.pem\nca /etc/openvpn/ca.crt\ncert /etc/openvpn/server.crt\nkey /etc/openvpn/server.key\ntls-server\n")
+
 def install_openvptcp():
     if sh("systemctl is-active openvptcp 2>/dev/null")=="active" and Path("/etc/openvpn/openvptcp.conf").exists():
         print(f" {C['GREEN']}✔ OpenVPN TCP déjà installé (port 2096).{C['RST']}");return
@@ -3585,6 +3602,8 @@ def uninstall_openvpnudp():
 def install_openvpn():
     install_openvptcp()
     install_openvpnudp()
+    _install_openvpn_ssl_material()
+    _install_openvpn_ssl_configs()
 
 def uninstall_openvpn():
     uninstall_openvptcp()
