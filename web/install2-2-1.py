@@ -2041,34 +2041,189 @@ def uninstall_ssl_tls():
     sh("systemctl reset-failed ssl_tls.service 2>/dev/null || true")
     print(f" {C['GREEN']}✔ SSL/TLS désinstallé.{C['RST']}")
 
+def _install_sshws_server():
+    """Installe le serveur sshws (WebSocket RAW + TCP RAW) en Python."""
+    server = r'''#!/usr/bin/env python3
+# sshws — TCP RAW Injector + WebSocket → SSH (portage Python de sshws.go)
+import argparse, base64, hashlib, os, socket, sys, threading, datetime
+
+wsGUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
+logDir = "/var/log/sshws"
+logFile = "/var/log/sshws/sshws.log"
+
+def setup_logging():
+    os.makedirs(logDir, exist_ok=True)
+    open(logFile, "a").close()
+
+def log(msg):
+    ts = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    line = ts + " " + msg
+    try:
+        with open(logFile, "a") as f:
+            f.write(line + "\n")
+    except Exception:
+        pass
+    print(line, flush=True)
+
+def acceptKey(key):
+    h = hashlib.sha1((key + wsGUID).encode()).digest()
+    return base64.b64encode(h).decode()
+
+def ensure_systemd(listen, host, port):
+    servicePath = "/etc/systemd/system/sshws.service"
+    if os.path.exists(servicePath):
+        return
+    unit = (
+        "[Unit]\n"
+        "Description=SSHWS WS + TCP RAW Tunnel\n"
+        "After=network.target\n"
+        "Wants=network.target\n"
+        "\n"
+        "[Service]\n"
+        "Type=simple\n"
+        "User=root\n"
+        "ExecStart=/usr/local/bin/sshws -listen " + listen + " -target-host " + host + " -target-port " + port + "\n"
+        "Restart=always\n"
+        "RestartSec=1\n"
+        "LimitNOFILE=1048576\n"
+        "StandardOutput=journal\n"
+        "StandardError=journal\n"
+        "\n"
+        "[Install]\n"
+        "WantedBy=multi-user.target\n"
+    )
+    with open(servicePath, "w") as f:
+        f.write(unit)
+
+def pump(src, dst):
+    try:
+        while True:
+            b = src.recv(65536)
+            if not b:
+                break
+            dst.sendall(b)
+    except OSError:
+        pass
+    finally:
+        try:
+            dst.shutdown(socket.SHUT_WR)
+        except OSError:
+            pass
+
+def tunnel(c, target):
+    try:
+        remote = socket.create_connection(target)
+    except OSError as e:
+        log("dial target failed: %s" % e)
+        try:
+            c.close()
+        except OSError:
+            pass
+        return
+    t1 = threading.Thread(target=pump, args=(c, remote), daemon=True)
+    t2 = threading.Thread(target=pump, args=(remote, c), daemon=True)
+    t1.start()
+    t2.start()
+    t1.join()
+    t2.join()
+    try:
+        remote.close()
+    except OSError:
+        pass
+    try:
+        c.close()
+    except OSError:
+        pass
+
+def handleWebSocket(client, first, target):
+    req = first.decode("utf-8", "replace")
+    key = ""
+    for line in req.split("\n"):
+        if line.lower().startswith("sec-websocket-key"):
+            key = line.split(":", 1)[1].strip()
+    if key == "":
+        key = "dGhlIHNhbXBsZSBub25jZQ=="
+    resp = ("HTTP/1.1 101 KIGHMU-KIAJE\r\n"
+            "Upgrade: websocket\r\n"
+            "Connection: Upgrade\r\n"
+            "Sec-WebSocket-Accept: " + acceptKey(key) + "\r\n\r\n")
+    client.sendall(resp.encode())
+    tunnel(client, target)
+
+def handleTCP(client, target):
+    client.sendall(b"HTTP/1.1 200 OK KIGHMU-KIAJE\r\nConnection: keep-alive\r\n\r\n")
+    tunnel(client, target)
+
+def handleClient(client, addr, target):
+    try:
+        buf = client.recv(4096)
+    except OSError:
+        try:
+            client.close()
+        except OSError:
+            pass
+        return
+    if not buf:
+        try:
+            client.close()
+        except OSError:
+            pass
+        return
+    data = buf.lower()
+    if b"upgrade: websocket" in data:
+        log("[WS] " + str(addr))
+        handleWebSocket(client, buf, target)
+    else:
+        log("[TCP] " + str(addr))
+        handleTCP(client, target)
+
+def main():
+    listen = "80"
+    targetHost = "127.0.0.1"
+    targetPort = "22"
+    args = sys.argv[1:]
+    i = 0
+    while i < len(args):
+        if args[i] == "-listen":
+            listen = args[i+1]; i += 2
+        elif args[i] == "-target-host":
+            targetHost = args[i+1]; i += 2
+        elif args[i] == "-target-port":
+            targetPort = args[i+1]; i += 2
+        else:
+            i += 1
+    setup_logging()
+    ensure_systemd(listen, targetHost, targetPort)
+    target = (targetHost, int(targetPort))
+    ln = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    ln.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    try:
+        ln.bind(("", int(listen)))
+    except OSError as e:
+        log("bind failed: %s" % e)
+        sys.exit(1)
+    ln.listen(128)
+    log("SSHWS WS + TCP RAW actif sur : %s" % listen)
+    while True:
+        try:
+            client, addr = ln.accept()
+        except OSError:
+            continue
+        threading.Thread(target=handleClient, args=(client, addr, target), daemon=True).start()
+
+if __name__ == "__main__":
+    main()
+
+'''
+    Path("/usr/local/bin/sshws").write_text(server)
+    Path("/usr/local/bin/sshws").chmod(0o755)
+
 def install_sshws():
-    # sshws d'origine : WS + TCP RAW port 80 direct (binaire v1).
+    # sshws d'origine : WS + TCP RAW port 80 direct (serveur Python).
     # Le WSS via HAProxy (backend ssh-wss, path /ssh-wss) est supprime :
     # l'unite est reecrite en version d'origine (migration v2 -> v1),
     # car le binaire v1 ne connait pas les flags -mode/-paths.
-    sh("apt-get install -y -qq curl python3-websockets 2>/dev/null || true")
-    if sh("python3 -c 'import websockets' 2>/dev/null && echo OK") != "OK":
-        sh("pip3 install websockets --quiet --break-system-packages 2>/dev/null || true")
-    r=sh("curl -fsSL 'https://github.com/kinf744/fasto/releases/download/v1.0.0-zivpn/sshws' -o /usr/local/bin/sshws 2>/dev/null && chmod +x /usr/local/bin/sshws 2>/dev/null && echo OK")
-    if "OK" not in r: print(f" {C['RED']}✗ Échec téléchargement sshws.{C['RST']}");return
-    if "ELF" not in sh("file /usr/local/bin/sshws 2>/dev/null"):
-        print(f" {C['RED']}✗ Binaire sshws invalide (pas un ELF).{C['RST']}");return
-    r=sh("curl -fsSL 'https://github.com/kinf744/fasto/releases/download/v1.0.0-zivpn/sshws.sha256' -o /tmp/sshws.sha256 2>/dev/null && echo OK")
-    if "OK" not in r:
-        print(f" {C['YELLOW']}⚠ Vérification SHA-256 sshws non disponible (skip).{C['RST']}")
-    else:
-        # Le fichier .sha256 contient "<hash>  sshws" (nom relatif) : sha256sum -c
-        # echoue selon le cwd. On compare donc le hash en Python directement
-        # avec le binaire telecharge.
-        try:
-            expected = Path("/tmp/sshws.sha256").read_text().split()[0].strip().lower()
-            actual = hashlib.sha256(Path("/usr/local/bin/sshws").read_bytes()).hexdigest().lower()
-            if expected == actual:
-                print(f" {C['GREEN']}✔ SHA-256 sshws vérifié.{C['RST']}")
-            else:
-                print(f" {C['RED']}✗ SHA-256 sshws mismatch (attendu {expected[:12]}…, obtenu {actual[:12]}…).{C['RST']}")
-        except Exception as e:
-            print(f" {C['YELLOW']}⚠ Vérification SHA-256 sshws impossible ({e}, skip).{C['RST']}")
+    _install_sshws_server()
     svc = """[Unit]
 Description=SSHWS Slipstream Tunnel
 After=network-online.target
