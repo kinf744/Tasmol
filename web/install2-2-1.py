@@ -9296,21 +9296,33 @@ def build_openvptcp_details(user, pwd, exp, quota):
     B = chr(0x2501); D = chr(0x2022)
     qs = _detail_quota("openvptcp", user, quota)
     link_tcp = f"http://{dom}:80/openvptcp.conf"
+    link_udp = f"http://{dom}:80/openvpnudp.conf"
+    link_ssl = f"http://{dom}:80/openvptcp-ssl.conf"
+    link_ws = f"http://{dom}:80/openvpn-ws-ssl.conf"
     return (chr(0x1F50C) + " *OPENVPN TCP USER DETAILS*\n" + B*20 + "\n"
         + D + " User: `"+user+"`\n" + D + " Domain: `"+dom+"`\n" + D + " VPS IP: `"+ip+"`\n"
         + D + " Expires: `"+exp+"`\n" + D + " Quota: "+qs+"\n\n"
-        "*Config download (TCP, port 2096)*\n" + D + " `"+link_tcp+"`\n\n"
+        "*Config download (TCP, port 2096)*\n" + D + " `"+link_tcp+"`\n"
+        "*Config download (UDP, port 1194)*\n" + D + " `"+link_udp+"`\n"
+        "*Config download (SSL, port 2096)*\n" + D + " `"+link_ssl+"`\n"
+        "*Config download (WS-SSL)*\n" + D + " `"+link_ws+"`\n\n"
         "Use an OpenVPN client with the above details.")
 
 def build_openvpnudp_details(user, pwd, exp, quota):
     dom = get_domain(); ip = get_ip()
     B = chr(0x2501); D = chr(0x2022)
     qs = _detail_quota("openvpnudp", user, quota)
+    link_tcp = f"http://{dom}:80/openvptcp.conf"
     link_udp = f"http://{dom}:80/openvpnudp.conf"
+    link_ssl = f"http://{dom}:80/openvptcp-ssl.conf"
+    link_ws = f"http://{dom}:80/openvpn-ws-ssl.conf"
     return (chr(0x1F50C) + " *OPENVPN UDP USER DETAILS*\n" + B*20 + "\n"
         + D + " User: `"+user+"`\n" + D + " Domain: `"+dom+"`\n" + D + " VPS IP: `"+ip+"`\n"
         + D + " Expires: `"+exp+"`\n" + D + " Quota: "+qs+"\n\n"
-        "*Config download (UDP, port 1194)*\n" + D + " `"+link_udp+"`\n\n"
+        "*Config download (TCP, port 2096)*\n" + D + " `"+link_tcp+"`\n"
+        "*Config download (UDP, port 1194)*\n" + D + " `"+link_udp+"`\n"
+        "*Config download (SSL, port 2096)*\n" + D + " `"+link_ssl+"`\n"
+        "*Config download (WS-SSL)*\n" + D + " `"+link_ws+"`\n\n"
         "Use an OpenVPN client with the above details.")
 
 def build_v2raydns_details(user, uuid, exp, quota):
