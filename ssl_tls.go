@@ -10,7 +10,6 @@ package main
 import (
 	"bufio"
 	"crypto/tls"
-	"flag"
 	"fmt"
 	"io"
 	"log"
@@ -166,20 +165,36 @@ func handleTLS(conn net.Conn, target string, config *tls.Config) {
 // MAIN
 // =====================
 func main() {
-	listen := flag.String("listen", "444", "Listen port SSL/TLS")
-	targetHost := flag.String("target-host", "127.0.0.1", "SSH host")
-	targetPort := flag.String("target-port", "22", "SSH port")
-	flag.Parse()
+	listen := "444"
+	targetHost := "127.0.0.1"
+	targetPorts := []string{}
+	args := os.Args[1:]
+	i := 0
+	for i < len(args) {
+		if args[i] == "-listen" && i+1 < len(args) {
+			listen = args[i+1]; i += 2
+		} else if args[i] == "-target-host" && i+1 < len(args) {
+			targetHost = args[i+1]; i += 2
+		} else if args[i] == "-target-port" && i+1 < len(args) {
+			targetPorts = append(targetPorts, args[i+1]); i += 2
+		} else {
+			i++
+		}
+	}
+	if len(targetPorts) == 0 {
+		targetPorts = []string{"22"}
+	}
+	targetPort := targetPorts[0]
 
 	setupLogging()
 	ensureCerts()
-	ensureSystemd(*listen, *targetHost, *targetPort)
+	ensureSystemd(listen, targetHost, targetPort)
 
 	// Ouverture port dans la table inet ssl_tls existante
 	// (créée par menu5.sh via /etc/nftables/ssl_tls.nft + nftables-tunnel@ssl_tls.service)
 	exec.Command("bash", "/usr/local/bin/init-nftables.sh").Run()
-	exec.Command("nft", "add", "rule", "inet", "ssl_tls", "input", "tcp", "dport", *listen, "accept").Run()
-	exec.Command("nft", "add", "rule", "inet", "ssl_tls", "output", "tcp", "sport", *listen, "accept").Run()
+	exec.Command("nft", "add", "rule", "inet", "ssl_tls", "input", "tcp", "dport", listen, "accept").Run()
+	exec.Command("nft", "add", "rule", "inet", "ssl_tls", "output", "tcp", "sport", listen, "accept").Run()
 
 	cert, err := tls.LoadX509KeyPair(certFile, keyFile)
 	if err != nil {
@@ -189,17 +204,17 @@ func main() {
 		Certificates: []tls.Certificate{cert},
 	}
 
-	ln, err := net.Listen("tcp", ":"+*listen)
+	ln, err := net.Listen("tcp", ":"+listen)
 	if err != nil {
 		log.Fatal(err)
 	}
-	log.Println("🚀 SSL/TLS Tunnel actif sur le port", *listen)
+	log.Println("🚀 SSL/TLS Tunnel actif sur le port", listen)
 
 	for {
 		c, err := ln.Accept()
 		if err != nil {
 			continue
 		}
-		go handleTLS(c, net.JoinHostPort(*targetHost, *targetPort), config)
+		go handleTLS(c, net.JoinHostPort(targetHost, targetPort), config)
 	}
 }

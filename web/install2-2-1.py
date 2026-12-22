@@ -2003,12 +2003,21 @@ def install_ssl_tls():
     if sh("command -v ssl_tls 2>/dev/null") != "" and Path("/etc/systemd/system/ssl_tls.service").exists():
         print(f" {C['GREEN']}✔ SSL/TLS déjà installé.{C['RST']}");return
     sh("apt-get install -y -qq curl file 2>/dev/null")
-    r=sh("curl -fsSL 'https://github.com/kinf744/fasto/releases/download/v1.0.0-zivpn/ssl_tls' -o /usr/local/bin/ssl_tls 2>/dev/null && chmod +x /usr/local/bin/ssl_tls 2>/dev/null && echo OK")
-    if "OK" not in r: print(f" {C['RED']}✗ Échec téléchargement ssl_tls.{C['RST']}");return
+    src = None
+    for _cand in [Path(__file__).parent / "ssl_tls.go", Path("ssl_tls.go")]:
+        if _cand.exists():
+            src = str(_cand); break
+    ok = False
+    if src is not None and sh("command -v go 2>/dev/null") != "":
+        sh(f"go build -o /usr/local/bin/ssl_tls {src} 2>/dev/null || true")
+        ok = Path("/usr/local/bin/ssl_tls").exists()
+    if not ok:
+        r=sh("curl -fsSL 'https://github.com/kinf744/fasto/releases/download/v1.0.0-zivpn/ssl_tls' -o /usr/local/bin/ssl_tls 2>/dev/null && chmod +x /usr/local/bin/ssl_tls 2>/dev/null && echo OK")
+        if "OK" not in r: print(f" {C['RED']}✗ Échec téléchargement ssl_tls.{C['RST']}");return
+        if subprocess.run(["/usr/local/bin/ssl_tls", "--help"], capture_output=True, timeout=5).returncode != 0:
+            print(f" {C['RED']}✗ Binaire ssl_tls ne s'exécute pas.{C['RST']}");return
     if "ELF" not in sh("file /usr/local/bin/ssl_tls 2>/dev/null"):
         print(f" {C['RED']}✗ Binaire ssl_tls invalide (pas un ELF).{C['RST']}");return
-    if subprocess.run(["/usr/local/bin/ssl_tls", "--help"], capture_output=True, timeout=5).returncode != 0:
-        print(f" {C['RED']}✗ Binaire ssl_tls ne s'exécute pas.{C['RST']}");return
     svc = """[Unit]
 Description=Tunnel SSL/TLS (ssl_tls)
 After=network-online.target
@@ -2017,7 +2026,7 @@ StartLimitIntervalSec=0
 StartLimitBurst=0
 [Service]
 Type=simple
-ExecStart=/usr/local/bin/ssl_tls -listen 444 -target-host 127.0.0.1 -target-port 2096
+ExecStart=/usr/local/bin/ssl_tls -listen 444 -target-host 127.0.0.1 -target-port 22 -target-port 109 -target-port 2096
 Restart=always
 RestartSec=2
 LimitNOFILE=1048576
@@ -2184,7 +2193,7 @@ def handleClient(client, addr, target):
 def main():
     listen = "80"
     targetHost = "127.0.0.1"
-    targetPort = "22"
+    targetPorts = []
     args = sys.argv[1:]
     i = 0
     while i < len(args):
@@ -2193,12 +2202,14 @@ def main():
         elif args[i] == "-target-host":
             targetHost = args[i+1]; i += 2
         elif args[i] == "-target-port":
-            targetPort = args[i+1]; i += 2
+            targetPorts.append(args[i+1]); i += 2
         else:
             i += 1
+    if not targetPorts:
+        targetPorts = ["22"]
     setup_logging()
-    ensure_systemd(listen, targetHost, targetPort)
-    target = (targetHost, int(targetPort))
+    ensure_systemd(listen, targetHost, targetPorts[0])
+    target = (targetHost, int(targetPorts[0]))
     ln = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     ln.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     try:
@@ -2237,7 +2248,7 @@ StartLimitBurst=0
 [Service]
 Type=simple
 User=root
-ExecStart=/usr/local/bin/sshws -listen 80 -target-host 127.0.0.1 -target-port 2096
+ExecStart=/usr/local/bin/sshws -listen 80 -target-host 127.0.0.1 -target-port 22 -target-port 109 -target-port 2096
 Restart=always
 RestartSec=2
 LimitNOFILE=1048576
@@ -7408,7 +7419,7 @@ def menu_protocol_installer():
         elif CH in ("8","08"): proto_action("SLOWDNS (53/5353/5354)", install_slowdns, uninstall_slowdns, configure_slowdns)
         elif CH in ("9","09"): proto_action("HYSTERIA (20000-50000)", install_hysteria, uninstall_hysteria)
         elif CH in ("10",): proto_action("ZIVPN (5667 / 6000-19999)", install_zivpn, uninstall_zivpn)
-        elif CH in ("11",): proto_action("OpenVPN (2096 / 1194 / 8443)", install_openvpn, uninstall_openvpn)
+        elif CH in ("11",): proto_action("OpenVPN (2096 / 1194)", install_openvpn, uninstall_openvpn)
         elif CH in ("12","13"): (install_all_missing if CH=="12" else uninstall_all_active)();press_enter()
         elif CH=="14": install_telegram_bot()
         elif CH=="15":
