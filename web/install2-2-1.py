@@ -1735,6 +1735,8 @@ def _deploy_nat_catchall():
         exclude.append("6000-19999")
     if sh("command -v falconserver 2>/dev/null") != "" or Path("/etc/falcon").exists():
         exclude.append("1194")
+    if Path("/etc/openvpn/openvpnudp.conf").exists():
+        exclude.append("1194")
     excl_str = ", ".join(str(p) for p in exclude)
     nft_src = f"""table inet udp-custom-catchall {{
     chain prerouting {{
@@ -3553,6 +3555,7 @@ WantedBy=multi-user.target
     Path("/etc/systemd/system/openvpnudp.service").write_text(svc)
     sh("systemctl daemon-reload 2>/dev/null || true")
     sh("systemctl enable --now openvpnudp.service 2>/dev/null || true")
+    _ensure_nat_catchall()
     if sh("systemctl is-active openvpnudp 2>/dev/null")=="active":
         print(f" {C['GREEN']}✔ OpenVPN UDP installé et actif (port 1194).{C['RST']}")
     else: print(f" {C['RED']}✗ OpenVPN UDP: échec démarrage.{C['RST']}")
@@ -3562,6 +3565,7 @@ def uninstall_openvpnudp():
     Path("/etc/systemd/system/openvpnudp.service").unlink(missing_ok=True)
     Path("/etc/openvpn/openvpnudp.conf").unlink(missing_ok=True)
     sh("systemctl daemon-reload 2>/dev/null || true")
+    _ensure_nat_catchall()
     print(f" {C['GREEN']}✔ OpenVPN UDP désinstallé.{C['RST']}")
 
 def install_zivpn():
