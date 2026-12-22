@@ -3212,9 +3212,9 @@ def install_xray():
     sh("apt-get install -y -qq haproxy curl socat wget unzip jq ca-certificates 2>/dev/null || true")
     if sh("command -v xray 2>/dev/null") == "":
         print(f" {C['YELLOW']}► Installation de Xray...{C['RST']}")
-        r=sh("curl -fsSL 'https://github.com/kinf744/fasto/releases/download/v1.0.0-zivpn/xray' -o /usr/local/bin/xray 2>/dev/null && chmod +x /usr/local/bin/xray 2>/dev/null && echo OK")
+        r=sh("curl -fsSL 'https://github.com/XTLS/Xray-core/releases/download/v26.10.31/Xray-linux-64.zip' -o /tmp/xray.zip && unzip -o /tmp/xray.zip xray -d /tmp/xraynew >/dev/null 2>&1 && cp /tmp/xraynew/xray /usr/local/bin/xray && chmod +x /usr/local/bin/xray 2>/dev/null && echo OK")
         if "OK" not in r:
-            print(f" {C['RED']}✗ Échec téléchargement Xray.{C['RST']}")
+            print(f" {C['RED']}✗ Échec téléchargement Xray v26.10.31.{C['RST']}")
             return
     Path("/etc/xray").mkdir(parents=True, exist_ok=True)
     Path("/var/log/xray").mkdir(parents=True, exist_ok=True)
@@ -3568,6 +3568,14 @@ def uninstall_openvpnudp():
     _ensure_nat_catchall()
     print(f" {C['GREEN']}✔ OpenVPN UDP désinstallé.{C['RST']}")
 
+def install_openvpn():
+    install_openvptcp()
+    install_openvpnudp()
+
+def uninstall_openvpn():
+    uninstall_openvptcp()
+    uninstall_openvpnudp()
+
 def install_zivpn():
     if sh("command -v zivpn 2>/dev/null") != "" and Path("/etc/systemd/system/zivpn.service").exists():
         print(f" {C['GREEN']}✔ ZIVPN déjà installé.{C['RST']}");return
@@ -3669,7 +3677,7 @@ done
         sh("(crontab -l 2>/dev/null; echo '@reboot /usr/local/bin/kighmu-watchdog.sh >/dev/null 2>&1') | crontab - 2>/dev/null || true")
 
 def install_all_missing():
-    for fn in [install_ssh_stack, install_ssl_tls, install_sshws, install_xray, install_v2ray, install_badvpn, install_udp_custom, install_slowdns, install_hysteria, install_zivpn, install_openvptcp, install_openvpnudp]:
+    for fn in [install_ssh_stack, install_ssl_tls, install_sshws, install_xray, install_v2ray, install_badvpn, install_udp_custom, install_slowdns, install_hysteria, install_zivpn, install_openvpn]:
         fn()
     _install_global_watchdog()
     sh("systemctl daemon-reload 2>/dev/null || true")
@@ -3690,7 +3698,7 @@ def uninstall_all_active(silent=False):
             print(f" {C['GREEN']}✔ Annulé.{C['RST']}")
             press_enter()
             return
-    for fn in [uninstall_zivpn, uninstall_hysteria, uninstall_slowdns, uninstall_udp_custom, uninstall_badvpn, uninstall_v2ray, uninstall_xray, uninstall_sshws, uninstall_ssl_tls, uninstall_dropbear, uninstall_openvptcp, uninstall_openvpnudp]:
+    for fn in [uninstall_zivpn, uninstall_hysteria, uninstall_slowdns, uninstall_udp_custom, uninstall_badvpn, uninstall_v2ray, uninstall_xray, uninstall_sshws, uninstall_ssl_tls, uninstall_dropbear, uninstall_openvpn]:
         fn()
     sh("systemctl disable --now haproxy 2>/dev/null || true")
     for svc in ["nftables-tunnel@badvpn","nftables-tunnel@dropbear","nftables-tunnel@hysteria","nftables-tunnel@slowdns","nftables-tunnel@v2ray","nftables-tunnel@xray","nftables-tunnel@zivpn","nftables-tunnel@sshws","nftables-tunnel@ssl_tls","nftables-tunnel@udp-custom","badvpn-7100","badvpn-7200","badvpn-7300"]:
@@ -7102,11 +7110,10 @@ def scr_protocol_installer():
         "badvpn":proto_on("badvpn-udpgw"),"udp":proto_on("udp-custom"),
         "slowdns":proto_on("dnsdist","slowdns-ns4","slowdns-nv4"),
         "hyst":proto_on("hysteria"),"zivpn":proto_on("zivpn"),
-        "openvptcp": sh("systemctl is-active openvptcp 2>/dev/null")=="active" or Path("/etc/systemd/system/openvptcp.service").exists(),
-        "openvpnudp": sh("systemctl is-active openvpnudp 2>/dev/null")=="active" or Path("/etc/systemd/system/openvpnudp.service").exists(),
+        "openvpn": sh("systemctl is-active openvptcp 2>/dev/null")=="active" or sh("systemctl is-active openvpnudp 2>/dev/null")=="active" or Path("/etc/systemd/system/openvptcp.service").exists() or Path("/etc/systemd/system/openvpnudp.service").exists(),
         "bot":Path("/usr/local/bin/kighmu").exists() and sh("systemctl is-active kighmu-bot 2>/dev/null")=="active"}
     pl=["SSH / DROPBEAR","WS-EPRO (SSH-WS)","SSL / TLS","XRAY (VMESS/VLESS/TROJAN)","V2RAY-DNS (VLESS+TROJAN)",
-        "BADVPN (UDPGW)","UDP CUSTOM","SLOWDNS","HYSTERIA","ZIVPN","OpenVPN TCP (port 2096)","OpenVPN UDP (port 1194)","INSTALL ALL MISSING","UNINSTALL ALL ACTIVE","TELEGRAM BOT"]
+        "BADVPN (UDPGW)","UDP CUSTOM","SLOWDNS","HYSTERIA","ZIVPN","OpenVPN","INSTALL ALL MISSING","UNINSTALL ALL ACTIVE","TELEGRAM BOT"]
     pw=max(len(l) for l in pl)
     def pil(i,l,s,w):
         sc=f"{C['GREEN']}[ON]{C['RST']} " if s else f"{C['RED']}[OFF]{C['RST']}"
@@ -7114,19 +7121,20 @@ def scr_protocol_installer():
         return f" {C['GREEN']}[{i}]{C['RST']} {C['YELLOW']}⇨{C['RST']} {C['WHITE']}{l:<{pw}}{C['RST']}  {sc}   {ac}"
     L=[];push_header(L,"full",f" {C['YELLOW']}○{C['RST']} {C['WHITE']}MENU :{C['RST']} {C['WHITE']}PROTOCOL INSTALLER{C['RST']}")
     sv=list(st.values())
-    L+=[pil(f"{i+1:02d}",pl[i],sv[i] if i<len(sv) else False,pw) for i in range(12)]
-    L+=["%SEP%",f" {C['GREEN']}[13]{C['RST']} {C['YELLOW']}⇨{C['RST']} {C['GREEN']}{pl[12]}{C['RST']}",
-        f" {C['GREEN']}[14]{C['RST']} {C['YELLOW']}⇨{C['RST']} {C['WHITE']}{pl[13]:<{pw}}{C['RST']}  {C['RED']}[!]{C['RST']}"]
+    L+=[pil(f"{i+1:02d}",pl[i],sv[i] if i<len(sv) else False,pw) for i in range(11)]
+    L+=["%SEP%",f" {C['GREEN']}[12]{C['RST']} {C['YELLOW']}⇨{C['RST']} {C['GREEN']}{pl[11]}{C['RST']}",
+        f" {C['GREEN']}[13]{C['RST']} {C['YELLOW']}⇨{C['RST']} {C['WHITE']}{pl[12]:<{pw}}{C['RST']}  {C['RED']}[!]{C['RST']}"]
     haproxy_st = f"{C['GREEN']}[ON]{C['RST']}" if _svc_ready("haproxy") else f"{C['RED']}[OFF]{C['RST']}"
     bst = st["bot"]
-    L+=[f" {C['GREEN']}[15]{C['RST']} {C['YELLOW']}⇨{C['RST']} {C['GREEN']}INSTALL TELEGRAM BOT{C['RST']}",
-        f" {C['GREEN']}[16]{C['RST']} {C['YELLOW']}⇨{C['RST']} {C['RED']}UNINSTALL TELEGRAM BOT{C['RST']}" + (f"  {C['GREEN']}[ON]{C['RST']}" if bst else f"  {C['RED']}[OFF]{C['RST']}"),
-        f" {C['GREEN']}[17]{C['RST']} {C['YELLOW']}⇨{C['RST']} {C['CYAN']}PANEL WEB{C['RST']}" + (f"  {C['GREEN']}[ON]{C['RST']}" if panel_web_installed() else f"  {C['RED']}[OFF]{C['RST']}"),
+    L+=[f" {C['GREEN']}[14]{C['RST']} {C['YELLOW']}⇨{C['RST']} {C['GREEN']}INSTALL TELEGRAM BOT{C['RST']}",
+        f" {C['GREEN']}[15]{C['RST']} {C['YELLOW']}⇨{C['RST']} {C['RED']}UNINSTALL TELEGRAM BOT{C['RST']}" + (f"  {C['GREEN']}[ON]{C['RST']}" if bst else f"  {C['RED']}[OFF]{C['RST']}"),
+        f" {C['GREEN']}[16]{C['RST']} {C['YELLOW']}⇨{C['RST']} {C['CYAN']}PANEL WEB{C['RST']}" + (f"  {C['GREEN']}[ON]{C['RST']}" if panel_web_installed() else f"  {C['RED']}[OFF]{C['RST']}"),
         "%SEP%",
         f" {C['YELLOW']}○{C['RST']} {C['GRAY']}Dependencies (auto-installed with Xray):{C['RST']}",
         f" {C['YELLOW']}○{C['RST']} {C['WHITE']}HAProxy{C['RST']} {haproxy_st}          {C['GRAY']}(TLS 443 / NTLS 8880){C['RST']}",
         "%SEP%",f" {C['BTNBG']} [0] ⇦ [ BACK TO MAIN MENU ] {C['RST']}","%SEP%"]
     render_panel(L)
+
 
 def scr_update_remove():
     SB=flag_status("backup_before_update")
@@ -7383,18 +7391,17 @@ def menu_protocol_installer():
         elif CH in ("8","08"): proto_action("SLOWDNS (53/5353/5354)", install_slowdns, uninstall_slowdns, configure_slowdns)
         elif CH in ("9","09"): proto_action("HYSTERIA (20000-50000)", install_hysteria, uninstall_hysteria)
         elif CH in ("10",): proto_action("ZIVPN (5667 / 6000-19999)", install_zivpn, uninstall_zivpn)
-        elif CH in ("11",): proto_action("OpenVPN TCP (port 2096)", install_openvptcp, uninstall_openvptcp)
-        elif CH in ("12",): proto_action("OpenVPN UDP (port 1194)", install_openvpnudp, uninstall_openvpnudp)
-        elif CH in ("13","14"): (install_all_missing if CH=="13" else uninstall_all_active)();press_enter()
-        elif CH=="15": install_telegram_bot()
-        elif CH=="16":
+        elif CH in ("11",): proto_action("OpenVPN (2096 / 1194 / 8443)", install_openvpn, uninstall_openvpn)
+        elif CH in ("12","13"): (install_all_missing if CH=="12" else uninstall_all_active)();press_enter()
+        elif CH=="14": install_telegram_bot()
+        elif CH=="15":
             print(f" {C['YELLOW']}⚠{C['RST']} {C['WHITE']}Cette action va supprimer :{C['RST']}")
             print(f" {C['GRAY']}  • Le service kighmu-bot{C['RST']}")
             print(f" {C['GRAY']}  • Le binaire et la config (token Telegram){C['RST']}")
             print(f" {C['GRAY']}  • Les crontabs et le package python-telegram-bot{C['RST']}")
             if input(f" {C['RED']}► Tapez 'yes' pour confirmer :{C['RST']} ").strip().lower() == "yes":
                 uninstall_telegram_bot()
-        elif CH=="17": menu_panel_web()
+        elif CH=="16": menu_panel_web()
         elif CH=="0": return
 
 def menu_update_remove():

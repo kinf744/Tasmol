@@ -5,7 +5,7 @@
 # (mêmes versions que bin/armv7).
 # The APK executes them from applicationInfo.nativeLibraryDir.
 # Source: repository bundles bin/armv7/ and bin/arm64/
-#   (xray v26.9.8, zivpn/uz_core 1.4.9, hysteria v1.3.5, dnstt-client).
+#   (xray v26.10.31, zivpn/uz_core 1.4.9, hysteria v1.3.5, dnstt-client).
 set -e
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
