@@ -2027,7 +2027,7 @@ StartLimitIntervalSec=0
 StartLimitBurst=0
 [Service]
 Type=simple
-ExecStart=/usr/local/bin/ssl_tls -listen 444 -target-host 127.0.0.1 -target-port 22 -target-port 109 -target-port 2096
+ExecStart=/usr/local/bin/ssl_tls -listen 444 -target-host 127.0.0.1 -target-port 22 -target-port 109 -target-port 8443
 Restart=always
 RestartSec=2
 LimitNOFILE=1048576
@@ -2249,7 +2249,7 @@ StartLimitBurst=0
 [Service]
 Type=simple
 User=root
-ExecStart=/usr/local/bin/sshws -listen 80 -target-host 127.0.0.1 -target-port 22 -target-port 109 -target-port 2096
+ExecStart=/usr/local/bin/sshws -listen 80 -target-host 127.0.0.1 -target-port 22 -target-port 109 -target-port 8443
 Restart=always
 RestartSec=2
 LimitNOFILE=1048576
