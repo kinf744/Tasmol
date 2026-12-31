@@ -98,36 +98,51 @@ function updateStats(data) {
 function updateTunnelTable(tunnels) {
     const tbody = document.getElementById('tunnel-table-body');
     tbody.innerHTML = '';
-
     tunnels.forEach(t => {
         const row = document.createElement('tr');
         row.className = 'hover:bg-gray-50 dark:hover:bg-gray-700/50';
-        row.innerHTML = `
-            <td class="py-3 px-4 font-medium text-gray-900 dark:text-white">${t.name}</td>
-            <td class="py-3 px-4 text-gray-600 dark:text-gray-300">${formatTunnelType(t.type)}</td>
-            <td class="py-3 px-4">
-                <span class="px-2 py-1 rounded-full text-xs font-medium ${getStatusClass(t.status)}">
-                    ${t.status}
-                </span>
-            </td>
-            <td class="py-3 px-4 text-gray-600 dark:text-gray-300">${formatUptime(t.uptime)}</td>
-            <td class="py-3 px-4">
-                <div class="flex items-center space-x-2">
-                    <button onclick="toggleTunnel('${t.id}', '${t.status}')" class="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-700" title="${t.status === 'running' ? 'Stop' : 'Start'}">
-                        <i class="fas ${t.status === 'running' ? 'fa-stop text-red-500' : 'fa-play text-green-500'}"></i>
-                    </button>
-                    <button onclick="restartTunnel('${t.id}')" class="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-700" title="Restart">
-                        <i class="fas fa-redo text-blue-500"></i>
-                    </button>
-                    <button onclick="editTunnel('${t.id}')" class="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-700" title="Edit">
-                        <i class="fas fa-edit text-primary"></i>
-                    </button>
-                    <button onclick="deleteTunnel('${t.id}')" class="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-700" title="Delete">
-                        <i class="fas fa-trash text-red-500"></i>
-                    </button>
-                </div>
-            </td>
-        `;
+        const cells = [
+            ['py-3 px-4 font-medium text-gray-900 dark:text-white', t.name],
+            ['py-3 px-4 text-gray-600 dark:text-gray-300', formatTunnelType(t.type)],
+            ['py-3 px-4', t.status],
+            ['py-3 px-4 text-gray-600 dark:text-gray-300', formatUptime(t.uptime)]
+        ];
+        for (const [cls, text] of cells) {
+            const td = document.createElement('td');
+            td.className = cls;
+            const span = document.createElement('span');
+            span.className = 'block';
+            span.textContent = text;
+            td.appendChild(span);
+            row.appendChild(td);
+        }
+        const actions = document.createElement('td');
+        actions.className = 'py-3 px-4';
+        const div = document.createElement('div');
+        div.className = 'flex items-center space-x-2';
+        const btnStop = document.createElement('button');
+        btnStop.className = 'p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-700';
+        btnStop.title = t.status === 'running' ? 'Stop' : 'Start';
+        btnStop.innerHTML = t.status === 'running' ? '<i class="fas fa-stop text-red-500"></i>' : '<i class="fas fa-play text-green-500"></i>';
+        btnStop.addEventListener('click', () => toggleTunnel(t.id, t.status));
+        const btnRestart = document.createElement('button');
+        btnRestart.className = 'p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-700';
+        btnRestart.title = 'Restart';
+        btnRestart.innerHTML = '<i class="fas fa-redo text-blue-500"></i>';
+        btnRestart.addEventListener('click', () => restartTunnel(t.id));
+        const btnEdit = document.createElement('button');
+        btnEdit.className = 'p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-700';
+        btnEdit.title = 'Edit';
+        btnEdit.innerHTML = '<i class="fas fa-edit text-primary"></i>';
+        btnEdit.addEventListener('click', () => editTunnel(t.id));
+        const btnDelete = document.createElement('button');
+        btnDelete.className = 'p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-700';
+        btnDelete.title = 'Delete';
+        btnDelete.innerHTML = '<i class="fas fa-trash text-red-500"></i>';
+        btnDelete.addEventListener('click', () => deleteTunnel(t.id));
+        div.appendChild(btnStop); div.appendChild(btnRestart); div.appendChild(btnEdit); div.appendChild(btnDelete);
+        actions.appendChild(div);
+        row.appendChild(actions);
         tbody.appendChild(row);
     });
 }
@@ -135,32 +150,67 @@ function updateTunnelTable(tunnels) {
 function updateTunnelsGrid(tunnels) {
     const grid = document.getElementById('tunnels-grid');
     grid.innerHTML = '';
-
     tunnels.forEach(t => {
         const card = document.createElement('div');
         card.className = 'bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-4';
-        card.innerHTML = `
-            <div class="flex justify-between items-start mb-3">
-                <div>
-                    <h4 class="font-semibold text-gray-900 dark:text-white">${t.name}</h4>
-                    <span class="text-sm text-gray-500 dark:text-gray-400">${formatTunnelType(t.type)}</span>
-                </div>
-                <span class="px-2 py-1 rounded-full text-xs font-medium ${getStatusClass(t.status)}">${t.status}</span>
-            </div>
-            <div class="space-y-2 text-sm text-gray-600 dark:text-gray-300 mb-4">
-                <div class="flex justify-between"><span>Server:</span><span>${t.config?.server?.host}:${t.config?.server?.port}</span></div>
-                <div class="flex justify-between"><span>Up:</span><span>${formatBytes(t.bytes_up)}</span></div>
-                <div class="flex justify-between"><span>Down:</span><span>${formatBytes(t.bytes_down)}</span></div>
-                <div class="flex justify-between"><span>Latency:</span><span>${t.latency > 0 ? t.latency + ' ms' : '--'}</span></div>
-                <div class="flex justify-between"><span>Uptime:</span><span>${formatUptime(t.uptime)}</span></div>
-            </div>
-            <div class="flex space-x-2">
-                <button onclick="toggleTunnel('${t.id}', '${t.status}')" class="flex-1 py-2 px-3 rounded text-sm ${t.status === 'running' ? 'btn-danger' : 'btn-primary'}">
-                    ${t.status === 'running' ? 'Stop' : 'Start'}
-                </button>
-                <button onclick="editTunnel('${t.id}')" class="flex-1 py-2 px-3 rounded text-sm btn-secondary">Edit</button>
-            </div>
-        `;
+        const header = document.createElement('div');
+        header.className = 'flex justify-between items-start mb-3';
+        const titleDiv = document.createElement('div');
+        const h4 = document.createElement('h4');
+        h4.className = 'font-semibold text-gray-900 dark:text-white';
+        h4.textContent = t.name;
+        titleDiv.appendChild(h4);
+        const typeSpan = document.createElement('span');
+        typeSpan.className = 'text-sm text-gray-500 dark:text-gray-400';
+        typeSpan.textContent = formatTunnelType(t.type);
+        titleDiv.appendChild(typeSpan);
+        header.appendChild(titleDiv);
+        const statusSpan = document.createElement('span');
+        statusSpan.className = `px-2 py-1 rounded-full text-xs font-medium ${getStatusClass(t.status)}`;
+        statusSpan.textContent = t.status;
+        header.appendChild(statusSpan);
+        card.appendChild(header);
+        const details = document.createElement('div');
+        details.className = 'space-y-2 text-sm text-gray-600 dark:text-gray-300 mb-4';
+        const serverDiv = document.createElement('div');
+        serverDiv.className = 'flex justify-between';
+        const serverSpan = document.createElement('span');
+        serverSpan.textContent = `${t.config?.server?.host}:${t.config?.server?.port}`;
+        serverDiv.appendChild(serverSpan);
+        const upDiv = document.createElement('div');
+        upDiv.className = 'flex justify-between';
+        const upSpan = document.createElement('span');
+        upSpan.textContent = formatBytes(t.bytes_up);
+        upDiv.appendChild(upSpan);
+        const downDiv = document.createElement('div');
+        downDiv.className = 'flex justify-between';
+        const downSpan = document.createElement('span');
+        downSpan.textContent = formatBytes(t.bytes_down);
+        downDiv.appendChild(downSpan);
+        const latDiv = document.createElement('div');
+        latDiv.className = 'flex justify-between';
+        const latSpan = document.createElement('span');
+        latSpan.textContent = t.latency > 0 ? `${t.latency} ms` : '--';
+        latDiv.appendChild(latSpan);
+        const upTimeDiv = document.createElement('div');
+        upTimeDiv.className = 'flex justify-between';
+        const upTimeSpan = document.createElement('span');
+        upTimeSpan.textContent = formatUptime(t.uptime);
+        upTimeDiv.appendChild(upTimeSpan);
+        details.appendChild(serverDiv); details.appendChild(upDiv); details.appendChild(downDiv); details.appendChild(latDiv); details.appendChild(upTimeDiv);
+        card.appendChild(details);
+        const btns = document.createElement('div');
+        btns.className = 'flex space-x-2';
+        const stopBtn = document.createElement('button');
+        stopBtn.className = `flex-1 py-2 px-3 rounded text-sm ${t.status === 'running' ? 'btn-danger' : 'btn-primary'}`;
+        stopBtn.textContent = t.status === 'running' ? 'Stop' : 'Start';
+        stopBtn.addEventListener('click', () => toggleTunnel(t.id, t.status));
+        const editBtn = document.createElement('button');
+        editBtn.className = 'flex-1 py-2 px-3 rounded text-sm btn-secondary';
+        editBtn.textContent = 'Edit';
+        editBtn.addEventListener('click', () => editTunnel(t.id));
+        btns.appendChild(stopBtn); btns.appendChild(editBtn);
+        card.appendChild(btns);
         grid.appendChild(card);
     });
 }

@@ -56,7 +56,11 @@ ORANGE_MODES = {
     "orange_fast3": {"addr": "99.86.91.72", "port": 80, "sni": "99.86.91.72", "path": "/tieme", "uuid": "aaaa0000-1111-4222-8333-444455556667", "tier": "0"},
     "orange_fast4": {"addr": "99.86.91.72", "port": 80, "sni": "99.86.91.72", "path": "/tieme", "uuid": "aaaa0000-1111-4222-8333-444455556668", "tier": "0"},
     "orange_vip": {"addr": "52.85.193.74", "port": 80, "sni": "52.85.193.74", "path": "/tieme", "uuid": "aaaa0000-1111-4222-8333-444455556669", "tier": "0"},
+    "orange_fast5": {"addr": "vlo4.kingom.ggff.net", "port": 80, "sni": "vlo4.kingom.ggff.net", "path": "/tieme", "uuid": "aaaa0000-1111-4222-8333-44445555666a", "tier": "0"},
 }
+
+# Payload HTTP par défaut pour Orange Fast 5 S (même convention que stivaros.sh)
+ORANGE_FAST5_PAYLOAD_DEFAULT = 'GET / HTTP/1.1[crlf]FoxNews.com[crlf]Host: m.batch.com[crlf][crlf]X / HTTP/1.1[crlf]bing.com[crlf]Host: [host][crlf][crlf]GET /tieme HTTP/1.1[crlf]Host: loi.bhumbon.com[crlf]Backend: crashlyticsreports-pa.googleapis.com[crlf]Upgrade: websocket[crlf]Connection: Upgrade[crlf]User-agent:[crlf][crlf]'
 
 def load_config():
     if os.path.exists(CONFIG_FILE):
@@ -750,6 +754,15 @@ class PanelHandler(BaseHTTPRequestHandler):
                     INSERT INTO vpn_configs (user_id, server_address, server_port, protocol, transport, tls, sni, host, isp, mode, tier, xray_uuid, path, ssh_user, ssh_pass, ssh_payload)
                     VALUES (?, ?, ?, 'ssh', 'tcp', 0, ?, ?, 'orange_vip', 'orange_vip', '0', ?, ?, ?, ?, ?)
                 """, (user_id, m["addr"], m["port"], m["sni"], m["sni"], m["tier"], m["uuid"], m["path"], ovip_user, ovip_pass, ovip_payload))
+            elif mode == "orange_fast5":
+                m = ORANGE_MODES["orange_fast5"]
+                of5_user = "v" + generate_secret()[:8]
+                of5_pass = generate_secret()[:16]
+                of5_payload = ORANGE_FAST5_PAYLOAD_DEFAULT
+                c.execute("""
+                    INSERT INTO vpn_configs (user_id, server_address, server_port, protocol, transport, tls, sni, host, isp, mode, tier, xray_uuid, path, ssh_user, ssh_pass, ssh_payload)
+                    VALUES (?, ?, ?, 'ssh', 'tcp', 0, ?, ?, 'orange_fast5', 'orange_fast5', '0', ?, ?, ?, ?, ?)
+                """, (user_id, m["addr"], m["port"], m["sni"], m["sni"], m["tier"], m["uuid"], m["path"], of5_user, of5_pass, of5_payload))
             elif mode == "zivpn":
                 server_addr = get_domain()
                 server_addr = server_addr or (socket.gethostbyname(socket.gethostname()) if socket.gethostbyname(socket.gethostname()) != "127.0.0.1" else "127.0.0.1")
@@ -865,7 +878,7 @@ class PanelHandler(BaseHTTPRequestHandler):
             mode = data.get("mode")
             host = data.get("host", "")
             action = data.get("action", "set")
-            if mode not in ["orange", "orange_fast", "orange_fast2", "orange_fast3", "orange_fast4", "orange_vip", "mtn_unlimited"]:
+            if mode not in ["orange", "orange_fast", "orange_fast2", "orange_fast3", "orange_fast4", "orange_vip", "orange_fast5", "mtn_unlimited"]:
                 send_json(self, {"ok": False, "error": "Mode invalide"}, 400)
                 return
             host_file = f"/opt/stivaros/{mode}_host.txt"

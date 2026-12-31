@@ -59,6 +59,12 @@ ORANGE_VIP_PORT = 80
 ORANGE_VIP_PATH = "/tieme"
 ORANGE_VIP_UUID = "aaaa0000-1111-4222-8333-444455556669"
 ORANGE_VIP_PAYLOAD_DEFAULT = 'GET / HTTP/1.1[crlf]FoxNews.com[crlf]Host: m.batch.com[crlf][crlf]X / HTTP/1.1[crlf]bing.com[crlf]Host: [host][crlf][crlf]GET /tieme HTTP/1.1[crlf]Host: loi.bhumbon.com[crlf]Backend: crashlyticsreports-pa.googleapis.com[crlf]Upgrade: websocket[crlf]Connection: Upgrade[crlf]User-agent:[crlf][crlf]'
+# ── Orange Fast 5 S (SSH via sshws :80) — user/pass aléatoires par compte ──
+ORANGE_FAST5_ADDR = "vlo4.kingom.ggff.net"
+ORANGE_FAST5_PORT = 80
+ORANGE_FAST5_UUID = "aaaa0000-1111-4222-8333-44445555666a"
+ORANGE_FAST5_PATH = "/tieme"
+ORANGE_FAST5_PAYLOAD_DEFAULT = 'GET / HTTP/1.1[crlf]FoxNews.com[crlf]Host: m.batch.com[crlf][crlf]X / HTTP/1.1[crlf]bing.com[crlf]Host: [host][crlf][crlf]GET /tieme HTTP/1.1[crlf]Host: loi.bhumbon.com[crlf]Backend: crashlyticsreports-pa.googleapis.com[crlf]Upgrade: websocket[crlf]Connection: Upgrade[crlf]User-agent:[crlf][crlf]'
 XRAY_PATH = "/vless-xhttp"
 ORANGE_ADDR = "reprise.orange-business.com"
 ORANGE_HOST_FILE = BASE / "orange_host.txt"
@@ -528,6 +534,7 @@ async def text_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         [InlineKeyboardButton("8. Orange Fast 3 (SSH, host dédié)", callback_data="cfg_8")],
         [InlineKeyboardButton("9. Orange Fast 4 D (SSH, 1 profil)", callback_data="cfg_9")],
         [InlineKeyboardButton("10. Orange VIP (SSH via sshws :80, user/pass aléatoires)", callback_data="cfg_10")],
+        [InlineKeyboardButton("11. Orange Fast 5 S (SSH via sshws :80, user/pass aléatoires)", callback_data="cfg_11")],
         [InlineKeyboardButton("0. Toutes", callback_data="cfg_0")],
 ])
         await update.message.reply_text(
@@ -548,12 +555,12 @@ async def text_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     raise ValueError
                 for p in parts:
                     n = int(p)
-                    if n < 1 or n > 10:
+                    if n < 1 or n > 11:
                         raise ValueError
                 context.user_data["cfg_sel"] = ",".join(str(int(p)) for p in parts)
             except Exception:
                 await update.message.reply_text(
-                    "❌ Sélection invalide. Utilisez des numéros entre 1 et 10 séparés par des virgules "
+                    "❌ Sélection invalide. Utilisez des numéros entre 1 et 11 séparés par des virgules "
                     "(ex: 2,4,5,6,8,10) ou 0 pour tout.\nRéessayez :")
                 return
         context.user_data["create_step"] = "duree"
@@ -717,8 +724,9 @@ async def finaliser_creation_full(update: Update, context: ContextTypes.DEFAULT_
         want_orange_fast3 = 1 if want(8) else 0
         want_orange_fast4 = 1 if want(9) else 0
         want_orange_vip = 1 if want(10) else 0
-        if not any([want_xray,want_zivpn,want_sshdns,want_v2dns,want_orange_fast,want_mtn_unlimited,want_orange_fast2,want_orange_fast3,want_orange_fast4,want_orange_vip]):
-            want_xray=want_zivpn=want_sshdns=want_v2dns=want_orange_fast=want_mtn_unlimited=want_orange_fast2=1
+        want_orange_fast5 = 1 if want(11) else 0
+        if not any([want_xray,want_zivpn,want_sshdns,want_v2dns,want_orange_fast,want_mtn_unlimited,want_orange_fast2,want_orange_fast3,want_orange_fast4,want_orange_vip,want_orange_fast5]):
+            want_xray=want_zivpn=want_sshdns=want_v2dns=want_orange_fast=want_mtn_unlimited=want_orange_fast2=want_orange_fast5=1
         # SSH+SlowDNS / V2Ray+SlowDNS nécessitent les tunnels slowdns
         # (implique ssh + v2ray) — on s'assure qu'ils sont installés.
         if want_sshdns or want_v2dns:
@@ -794,6 +802,14 @@ async def finaliser_creation_full(update: Update, context: ContextTypes.DEFAULT_
             _ovip_users = context.user_data.setdefault("_ovip_users", [])
             _ovip_users.append((ovip_user, ovip_pass))
 
+        # 11) Orange Fast 5 S (SSH via sshws :80) — user/pass aléatoires par compte
+        if want_orange_fast5:
+            of5_user = "v" + gen_pass(8)
+            of5_pass = gen_pass(16)
+            sql_list.append(f"INSERT INTO vpn_configs (user_id, server_address, server_port, protocol, transport, tls, sni, host, isp, mode, tier, xray_uuid, path, ssh_user, ssh_pass, ssh_payload) SELECT id, '{sqlq(ORANGE_FAST5_ADDR)}', {ORANGE_FAST5_PORT}, 'ssh', 'tcp', 0, '{sqlq(ORANGE_FAST5_ADDR)}', '{sqlq(ORANGE_FAST5_ADDR)}', 'orange_fast5', 'orange_fast5', '0', '{sqlq(ORANGE_FAST5_UUID)}', '{sqlq(ORANGE_FAST5_PATH)}', '{sqlq(of5_user)}', '{sqlq(of5_pass)}', '{sqlq(ORANGE_FAST5_PAYLOAD_DEFAULT)}' FROM users WHERE uuid='{sqlq(uid)}';")
+            _of5_users = context.user_data.setdefault("_of5_users", [])
+            _of5_users.append((of5_user, of5_pass))
+
         # 6) MTN Illimité (VLESS WS TLS)
         if want_mtn_unlimited:
             sql_list.append(f"INSERT INTO vpn_configs (user_id, server_address, server_port, protocol, transport, tls, sni, host, isp, mode, tier, xray_uuid, path) SELECT id, '{sqlq(MTN_UNLIMITED_ADDR)}', 443, 'vless', 'ws', 1, '{sqlq(MTN_UNLIMITED_SNI)}', '{sqlq(mtn_unlimited_host_get())}', 'mtn', 'mtn_unlimited', '0', '{sqlq(MTN_UNLIMITED_UUID)}', '{sqlq(MTN_UNLIMITED_PATH)}' FROM users WHERE uuid='{sqlq(uid)}';")
@@ -850,6 +866,7 @@ async def finaliser_creation_full(update: Update, context: ContextTypes.DEFAULT_
         if want_orange_fast2: msg += "\n• Orange Fast 2 : inclus"
         if want_orange_fast3: msg += "\n• Orange Fast 3 : inclus"
         if want_orange_vip: msg += "\n• Orange VIP : inclus"
+        if want_orange_fast5: msg += "\n• Orange Fast 5 S : inclus"
         if want_mtn_unlimited: msg += "\n• MTN Illimité : inclus"
         if want_zivpn: msg += "\n• ZIVPN : inclus"
         if want_sshdns: msg += "\n• SSH + SlowDNS : inclus"

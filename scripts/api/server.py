@@ -389,6 +389,8 @@ class APIHandler(BaseHTTPRequestHandler):
                     label = "Orange Fast 3"
                 elif mode == "orange_fast4":
                     label = "Orange Fast 4 D"
+                elif mode == "orange_fast5":
+                    label = "Orange Fast 5 S"
                 elif mode == "orange_vip":
                     label = "Orange VIP"
                 elif mode == "mtn_unlimited":
@@ -434,7 +436,7 @@ class APIHandler(BaseHTTPRequestHandler):
                             entry["wg_remote_dns"] = wg_obj.get("wg_remote_dns", "1.1.1.1,8.8.8.8")
                     except Exception:
                         pass
-                if mode in ("v2raydns", "sshslowdns", "orange_fast3", "orange_fast4") or cfg["protocol"] == "ssh" or cfg["isp"] == "mtn":
+                if mode in ("v2raydns", "sshslowdns", "orange_fast3", "orange_fast4", "orange_fast5") or cfg["protocol"] == "ssh" or cfg["isp"] == "mtn":
                     entry["nameserver"] = cfg["nameserver"] or ""
                     entry["slowdns_pubkey"] = cfg["slowdns_pubkey"] or ""
                     entry["ssh_user"] = cfg["ssh_user"] or ""
