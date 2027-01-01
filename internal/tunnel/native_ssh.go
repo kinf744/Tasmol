@@ -76,32 +76,6 @@ func wrapSSHConn(cfg *config.TunnelConfig, conn net.Conn, addr string) (net.Conn
 const defaultPayloadUA = "Mozilla/5.0 (Linux; Android 13; SM-S901B) AppleWebKit/537.36 " +
 	"(KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
 
-// Payload sshws de reference pour les fronts CloudFront Orange VIP / Fast 5 S.
-// Les deux requetes leurres conservent le comportement de NPV/Dark Tunnel ;
-// la derniere requete vise le Host qui route vers sshws et non vers la page
-// de recharge Orange.
-const (
-	legacyCloudFrontSSHHost  = "sg.ukgamehub.org"
-	workingCloudFrontPayload = "GET / HTTP/1.1[crlf]FoxNews.com[crlf]Host: m.batch.com[crlf][crlf]X / HTTP/1.1[crlf]bing.com[crlf]Host: [host][crlf][crlf]GET /tieme HTTP/1.1[crlf]Host: loi.bhumbon.com[crlf]Backend: crashlyticsreports-pa.googleapis.com[crlf]Upgrade: websocket[crlf]Connection: Upgrade[crlf]User-agent:[crlf][crlf]"
-)
-
-// normalizeLegacySSHPayload remplace les anciens payloads Fast 5 S / VIP qui
-// contenaient encore "Host: sg.ukgamehub.org" dans leur forme courte. Ce Host
-// est route par le CDN vers une mauvaise origine (redirection
-// recharge.orange.cm / 403) et ne produit jamais de banniere SSH. On ne touche
-// pas aux payloads Fast 3/Fast 4, reconnaissables a leurs longues listes de
-// domaines leurres. Les nouveaux profils serveur utilisent deja le payload de
-// reference ; ceci couvre les profils deja enregistres sur les telephones.
-func normalizeLegacySSHPayload(tpl string) (string, bool) {
-	if tpl == "" || !strings.Contains(tpl, legacyCloudFrontSSHHost) {
-		return tpl, false
-	}
-	if strings.Contains(tpl, "epicgames.com") {
-		return tpl, false
-	}
-	return workingCloudFrontPayload, true
-}
-
 func sshDial(cfg *config.TunnelConfig, addr string) (*ssh.Client, dialFunc, net.Conn, error) {
 	hasPass := cfg.Auth.Password != ""
 	hasKey := strings.TrimSpace(cfg.Auth.PrivateKey) != ""
@@ -225,18 +199,14 @@ func sshDial(cfg *config.TunnelConfig, addr string) (*ssh.Client, dialFunc, net.
 		// Envoi du payload HTTP brut sur la connexion TCP (mode SSH + payload direct,
 		// Orange Fast 3 : proxy vide, cible directe). Le serveur attend le payload
 		// HTTP avant de passer en mode SSH.
-		if p := strings.TrimSpace(cfg.SSH.Payload); p != "" {
+		if p := cfg.SSH.Payload; strings.TrimSpace(p) != "" {
 			sshStep("step 1.5/3 send HTTP payload directly (%d bytes)", len(p))
 			phost, pport, perr := splitProxyAddr(addr)
 			if perr != nil {
 				sshDiagError("bad proxy addr", perr, "")
 				return nil, nil, nil, fmt.Errorf("bad proxy addr: %w", perr)
 			}
-			Journalf("ssh", "payload modele: %s", p)
-			if normalized, rewritten := normalizeLegacySSHPayload(p); rewritten {
-				Journalf("ssh", "payload legacy '%s' detecte: remplacement par le payload sshws fonctionnel (Host loi.bhumbon.com)", legacyCloudFrontSSHHost)
-				p = normalized
-			}
+			Journalf("ssh", "payload modele (envoye tel quel): %s", p)
 			rendered := renderPayload(p, phost, pport, "", "")
 			Journalf("ssh", "payload envoye (rendu, %d octets): %s", len(rendered), rendered)
 			if _, err := io.WriteString(rawConn, rendered); err != nil {
@@ -608,10 +578,6 @@ func dialViaProxy(proxyAddr, addr, payloadTpl, authHeader string) (net.Conn, err
 
 	isConnect := strings.TrimSpace(payloadTpl) == ""
 	if strings.TrimSpace(payloadTpl) != "" {
-		if normalized, rewritten := normalizeLegacySSHPayload(payloadTpl); rewritten {
-			Tracef("[ssh] legacy payload '%s' replaced by working sshws payload", legacyCloudFrontSSHHost)
-			payloadTpl = normalized
-		}
 		body := renderPayload(payloadTpl, host, port, proxyHost, portOf(proxyAddr))
 		if isFullRequest(body) {
 

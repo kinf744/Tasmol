@@ -22,32 +22,6 @@ func TestRenderPayloadKeepsLineOrder(t *testing.T) {
 	}
 }
 
-func TestNormalizeLegacySSHPayload(t *testing.T) {
-	legacy := "GET / HTTP/1.1[crlf]Host: [host][crlf][crlf]GET / HTTP/1.1[crlf]Host: sg.ukgamehub.org[crlf]Backend: x[crlf][crlf]"
-
-	got, rewritten := normalizeLegacySSHPayload(legacy)
-	if !rewritten {
-		t.Fatal("le payload legacy Fast5 doit etre remplace")
-	}
-	if !strings.Contains(got, "Host: loi.bhumbon.com") || strings.Contains(got, "sg.ukgamehub.org") {
-		t.Fatalf("payload de remplacement invalide: %q", got)
-	}
-	if !strings.HasPrefix(got, "GET / HTTP/1.1[crlf]FoxNews.com") {
-		t.Fatalf("le payload de reference sshws doit etre conserve: %q", got)
-	}
-
-	if got, rewritten = normalizeLegacySSHPayload(legacy); !rewritten {
-		t.Fatal("le payload legacy VIP doit etre remplace")
-	}
-	fast4 := "GET / HTTP/1.1[crlf]FoxNews.com;www.epicgames.com[crlf]Host: m.batch.com[crlf][crlf]GET / HTTP/1.1[crlf]Host: sg.ukgamehub.org[crlf][crlf]"
-	if got, rewritten = normalizeLegacySSHPayload(fast4); rewritten || got != fast4 {
-		t.Fatal("les payloads Fast3/Fast4 ne doivent pas etre modifies")
-	}
-	if got, rewritten = normalizeLegacySSHPayload(workingCloudFrontPayload); rewritten || got != workingCloudFrontPayload {
-		t.Fatal("le payload de reference ne doit pas etre modifie")
-	}
-}
-
 func TestReadSSHBannerWaitsForFullLineAndKeepsTrailingBytes(t *testing.T) {
 	client, server := net.Pipe()
 	defer client.Close()
