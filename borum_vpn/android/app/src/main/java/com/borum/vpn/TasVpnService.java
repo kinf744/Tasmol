@@ -125,7 +125,7 @@ public class TasVpnService extends VpnService {
     }
 
     public static synchronized void logEvent(String level, String component, String msg) {
-        if ("info".equals(level) || "trace".equals(level)) {
+        if ("trace".equals(level)) {
             return;
         }
         java.text.SimpleDateFormat fmt =
@@ -350,12 +350,15 @@ public class TasVpnService extends VpnService {
     }
 
     private void startSession(String tunnelId) {
-        KighmuLogger.writeJava("startSession called tunnelId=" + tunnelId);
         if (controllerRef.get() != null || starting) {
-            KighmuLogger.writeJava("startSession ignored: already running/starting");
+            KighmuLogger.writeJava("startSession ignored: already running/starting tunnelId=" + tunnelId);
             Log.i(TAG, "session start already in progress/running, ignoring duplicate");
             return;
         }
+        // Nouveau fichier de session: tout ce qui suit (Java + Go) sera
+        // recopie en temps reel dans Download/kighmu.txt.
+        KighmuLogger.beginSession(this, tunnelId);
+        KighmuLogger.writeJava("startSession called tunnelId=" + tunnelId);
         stopping = false;
 
         disarmNuclearWatchdog();
@@ -1035,6 +1038,7 @@ public class TasVpnService extends VpnService {
         if (!stopping) {
             stopSession();
         }
+        KighmuLogger.flushNow();
         releaseWakeLock();
         super.onDestroy();
     }

@@ -274,7 +274,9 @@ public class BinaryManager {
             p.put("kighmu_out_dir", kighmuDir.getAbsolutePath());
         }
 
-        p.put("log_quiet", true);
+        // Mode verbeux: le journal kighmu doit contenir chaque etape Go
+        // (resolution, TCP, payload, lecture HTTP, handshake SSH, SOCKS...).
+        p.put("log_quiet", false);
 
         p.put("dns_ip", VPNApplication.getInstance().getCustomDnsPrimary());
         p.put("dns_protect", VPNApplication.getInstance().isDnsProtectionEnabled());
@@ -328,11 +330,10 @@ public class BinaryManager {
 
     public static File kighmuOutDir() {
         try {
-            java.io.File d = android.os.Environment.getExternalStoragePublicDirectory(
-                    android.os.Environment.DIRECTORY_DOWNLOADS);
-            if (d == null) {
-                d = VPNApplication.getInstance().getExternalFilesDir(null);
-            }
+            // Dossier prive: le miroir KighmuLogger publie le contenu vers
+            // Download/kighmu.txt via MediaStore sur Android 10+.
+            java.io.File d = new java.io.File(
+                    VPNApplication.getInstance().getFilesDir(), "kighmu");
             if (d != null && !d.exists()) {
                 d.mkdirs();
             }
@@ -527,97 +528,13 @@ public class BinaryManager {
      * @param report  Contenu texte du rapport de diagnostic
      */
     public static void writeKighmuTxt(Context ctx, String report) {
-        // Ecrit le rapport dans /sdcard/Download/kighmu.txt pour diagnostic
+        // Pendant une session, le journal temps reel (Go + Java) est publie
+        // par KighmuLogger. Hors session, on publie le rapport statique.
         try {
             if (ctx == null) {
                 return;
             }
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
-                writeKighmuTxtToDownloads(ctx, sourceKighmuReport(report));
-                return;
-            }
-            java.io.File dir =
-                    android.os.Environment.getExternalStoragePublicDirectory(
-                            android.os.Environment.DIRECTORY_DOWNLOADS);
-            if (dir == null) {
-                dir = ctx.getExternalFilesDir(null);
-            }
-            if (dir != null) {
-                if (!dir.exists()) {
-                    dir.mkdirs();
-                }
-                java.io.File f = new java.io.File(dir, "kighmu.txt");
-                java.io.FileWriter fw = new java.io.FileWriter(f, true);
-                fw.write(report);
-                fw.write("\n");
-                fw.flush();
-                fw.close();
-            }
-        } catch (Throwable ignored) {
-        }
-    }
-
-    /**
-     * Si le fichier kighmu.txt du dossier kighmu_out_dir existe (ecrit par le
-     * Go avec le rapport complet + les logs de session), on le preferera
-     * comme contenu a publier dans le dossier Download.
-     */
-    private static String sourceKighmuReport(String fallback) {
-        try {
-            java.io.File dir = kighmuOutDir();
-            if (dir == null) {
-                return fallback;
-            }
-            java.io.File f = new java.io.File(dir, "kighmu.txt");
-            if (!f.exists()) {
-                return fallback;
-            }
-            java.nio.file.Path p = f.toPath();
-            byte[] data = java.nio.file.Files.readAllBytes(p);
-            String content = new String(data, StandardCharsets.UTF_8);
-            if (content.trim().isEmpty()) {
-                return fallback;
-            }
-            return content;
-        } catch (Throwable ignored) {
-            return fallback;
-        }
-    }
-
-    /**
-     * Ecrit le rapport dans le dossier Download public via MediaStore.
-     * Sur Android 10+ (Q+), le dossier /sdcard/Download n'est plus
-     * accessible par chemin ; seul MediaStore permet de publier le fichier
-     * dans le dossier Download du telephone.
-     */
-    private static void writeKighmuTxtToDownloads(Context ctx, String report) {
-        try {
-            android.net.Uri uri =
-                    android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI;
-            // 1) Supprimer les eventuelles lignes kighmu.txt deja presentes
-            String sel = android.provider.MediaStore.Downloads.DISPLAY_NAME + "=?";
-            java.lang.String[] selArgs = {"kighmu.txt"};
-            ctx.getContentResolver().delete(uri, sel, selArgs);
-            // 2) Creer une nouvelle ligne kighmu.txt
-            byte[] bytes = (report + "\n").getBytes(StandardCharsets.UTF_8);
-            android.content.ContentValues cv = new android.content.ContentValues();
-            cv.put(android.provider.MediaStore.Downloads.DISPLAY_NAME, "kighmu.txt");
-            cv.put(android.provider.MediaStore.Downloads.MIME_TYPE, "text/plain");
-            cv.put(android.provider.MediaStore.Downloads.IS_PENDING, 1);
-            android.net.Uri item =
-                    ctx.getContentResolver().insert(uri, cv);
-            if (item != null) {
-                try (java.io.OutputStream out =
-                             ctx.getContentResolver().openOutputStream(item)) {
-                    if (out != null) {
-                        out.write(bytes);
-                        out.flush();
-                    }
-                }
-                cv.clear();
-                cv.put(android.provider.MediaStore.Downloads.IS_PENDING, 0);
-                ctx.getContentResolver().update(item, cv, null, null);
-            }
+            KighmuLogger.publishText(ctx, report);
         } catch (Throwable ignored) {
         }
     }

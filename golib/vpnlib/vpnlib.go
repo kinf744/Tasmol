@@ -252,6 +252,9 @@ func (c *Controller) Start(paramsJSON string) string {
 
 	tunnel.QuietLog = p.LogQuiet == nil || *p.LogQuiet
 	tunnel.Connf("session", "starting session")
+	if c.logPath != "" {
+		tunnel.Connf("session", "journal kighmu Go: %s (verbeux=%v)", c.logPath, !tunnel.QuietLog)
+	}
 
 	cfgMgr, err := config.NewManager(p.ConfigPath)
 	if err != nil {

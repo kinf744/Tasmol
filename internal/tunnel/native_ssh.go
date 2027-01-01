@@ -206,8 +206,9 @@ func sshDial(cfg *config.TunnelConfig, addr string) (*ssh.Client, dialFunc, net.
 				sshDiagError("bad proxy addr", perr, "")
 				return nil, nil, nil, fmt.Errorf("bad proxy addr: %w", perr)
 			}
+			Journalf("ssh", "payload modele: %s", p)
 			rendered := renderPayload(p, phost, pport, "", "")
-			Journalf("ssh", "payload envoye: %s", rendered)
+			Journalf("ssh", "payload envoye (rendu, %d octets): %s", len(rendered), rendered)
 			if _, err := io.WriteString(rawConn, rendered); err != nil {
 				sshDiagError("payload send", err,
 					"impossible d'envoyer le payload HTTP sur la connexion TCP")
@@ -240,6 +241,8 @@ func sshDial(cfg *config.TunnelConfig, addr string) (*ssh.Client, dialFunc, net.
 					n, err := rawConn.Read(buf)
 					if n > 0 {
 						allBuf.Write(buf[:n])
+						Journalf("ssh", "lecture TCP: %d octets (total %d) apercu=%q",
+							n, allBuf.Len(), string(buf[:min(n, 180)]))
 						s := allBuf.String()
 						if idx := strings.Index(s, "SSH-"); idx >= 0 {
 							rest := s[idx:]
@@ -254,6 +257,7 @@ func sshDial(cfg *config.TunnelConfig, addr string) (*ssh.Client, dialFunc, net.
 					}
 					if err != nil {
 						lastBannerErr = err
+						Journalf("ssh", "lecture TCP terminee: %v (total %d octets)", err, allBuf.Len())
 						break
 					}
 					if allBuf.Len() > 65536 {
