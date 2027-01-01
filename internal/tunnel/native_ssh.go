@@ -267,7 +267,12 @@ func sshDial(cfg *config.TunnelConfig, addr string) (*ssh.Client, dialFunc, net.
 			}
 			Journalf("ssh", "reponse HTTP lue, recherche SSH- dans le flux")
 			if allBuf.Len() > 0 {
-				Journalf("ssh", "apercu reponse HTTP: %.200s", strings.ReplaceAll(allBuf.String(), "\n", "|"))
+				for _, line := range strings.Split(allBuf.String(), "\r\n") {
+					if strings.TrimSpace(line) != "" {
+						Journalf("ssh", "flux serveur: %s", line)
+					}
+				}
+				Journalf("ssh", "apercu reponse HTTP: %.200s", strings.ReplaceAll(allBuf.String(), "\r\n", "|"))
 			}
 
 			if !foundSSH || serverVersion == "" {
