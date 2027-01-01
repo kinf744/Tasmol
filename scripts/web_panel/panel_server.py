@@ -180,6 +180,28 @@ def log_admin(action, target, details):
     conn.commit()
     conn.close()
 
+def sync_tunnel_uuids():
+    """Réinjecte les UUIDs/identifiants actifs dans Xray, V2Ray et ZIVPN
+    après un ajout ou une suppression de config (sinon un nouvel UUID Xray
+    n'est pas reconnu par le serveur et le client se connecte sans trafic)."""
+    candidates = [
+        (["/usr/local/bin/stivaros-sync"], None),
+        (["bash", "/opt/stivaros/stivaros.sh", "--sync-only"], None),
+        (["bash", "/usr/local/bin/stivaros.sh", "--sync-only"], None),
+    ]
+    for argv, _ in candidates:
+        if argv[0] == "/usr/local/bin/stivaros-sync":
+            if not os.path.exists(argv[0]):
+                continue
+        elif not os.path.exists(argv[1]):
+            continue
+        try:
+            subprocess.run(argv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                           timeout=120, check=False)
+        except Exception as e:
+            print(f"[panel] sync tunnels: {e}", file=sys.stderr)
+        return
+
 def get_reseller_id_by_username(username):
     """Retourne l'id du reseller correspondant au username, ou None."""
     try:
@@ -806,6 +828,7 @@ class PanelHandler(BaseHTTPRequestHandler):
                 return
             conn.commit()
             conn.close()
+            sync_tunnel_uuids()
             log_admin("add_config", str(user_id), f"mode={mode}")
             send_json(self, {"ok": True, "xray_uuid": xray_uuid})
             return
@@ -831,6 +854,7 @@ class PanelHandler(BaseHTTPRequestHandler):
             c.execute("DELETE FROM vpn_configs WHERE id=?", (config_id,))
             conn.commit()
             conn.close()
+            sync_tunnel_uuids()
             log_admin("delete_config", str(config_id), "")
             send_json(self, {"ok": True})
             return
