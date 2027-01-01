@@ -529,6 +529,13 @@ public class BinaryManager {
     public static void writeKighmuTxt(Context ctx, String report) {
         // Ecrit le rapport dans /sdcard/Download/kighmu.txt pour diagnostic
         try {
+            if (ctx == null) {
+                return;
+            }
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                writeKighmuTxtToDownloads(ctx, report);
+                return;
+            }
             java.io.File dir =
                     android.os.Environment.getExternalStoragePublicDirectory(
                             android.os.Environment.DIRECTORY_DOWNLOADS);
@@ -545,6 +552,68 @@ public class BinaryManager {
                 fw.write("\n");
                 fw.flush();
                 fw.close();
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /**
+     * Ecrit le rapport dans le dossier Download public via MediaStore.
+     * Sur Android 10+ (Q+), le dossier /sdcard/Download n'est plus
+     * accessible par chemin ; seul MediaStore permet de publier le fichier
+     * dans le dossier Download du telephone.
+     */
+    private static void writeKighmuTxtToDownloads(Context ctx, String report) {
+        try {
+            android.net.Uri uri =
+                    android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI;
+            String sel = android.provider.MediaStore.Downloads.DISPLAY_NAME + "=?";
+            java.lang.String[] selArgs = {"kighmu.txt"};
+            android.content.Cursor cur =
+                    ctx.getContentResolver().query(uri, null, sel, selArgs, null);
+            if (cur != null) {
+                try {
+                    if (cur.moveToFirst()) {
+                        int idCol = cur.getColumnIndex(
+                                android.provider.MediaStore.Downloads._ID);
+                        if (idCol >= 0) {
+                            long id = cur.getLong(idCol);
+                            android.net.Uri contentUri =
+                                    android.net.ContentUris.withAppendedId(uri, id);
+                            try (java.io.OutputStream out =
+                                         ctx.getContentResolver()
+                                                 .openOutputStream(contentUri)) {
+                                if (out != null) {
+                                    out.write((report + "\n").getBytes(
+                                            StandardCharsets.UTF_8));
+                                    out.flush();
+                                }
+                            }
+                            return;
+                        }
+                    }
+                } finally {
+                    cur.close();
+                }
+            }
+            byte[] bytes = (report + "\n").getBytes(StandardCharsets.UTF_8);
+            android.content.ContentValues cv = new android.content.ContentValues();
+            cv.put(android.provider.MediaStore.Downloads.DISPLAY_NAME, "kighmu.txt");
+            cv.put(android.provider.MediaStore.Downloads.MIME_TYPE, "text/plain");
+            cv.put(android.provider.MediaStore.Downloads.IS_PENDING, 1);
+            android.net.Uri item =
+                    ctx.getContentResolver().insert(uri, cv);
+            if (item != null) {
+                try (java.io.OutputStream out =
+                             ctx.getContentResolver().openOutputStream(item)) {
+                    if (out != null) {
+                        out.write(bytes);
+                        out.flush();
+                    }
+                }
+                cv.clear();
+                cv.put(android.provider.MediaStore.Downloads.IS_PENDING, 0);
+                ctx.getContentResolver().update(item, cv, null, null);
             }
         } catch (Throwable ignored) {
         }
