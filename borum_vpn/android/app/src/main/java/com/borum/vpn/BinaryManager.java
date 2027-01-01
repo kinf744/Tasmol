@@ -533,7 +533,7 @@ public class BinaryManager {
                 return;
             }
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
-                writeKighmuTxtToDownloads(ctx, report);
+                writeKighmuTxtToDownloads(ctx, sourceKighmuReport(report));
                 return;
             }
             java.io.File dir =
@@ -554,6 +554,33 @@ public class BinaryManager {
                 fw.close();
             }
         } catch (Throwable ignored) {
+        }
+    }
+
+    /**
+     * Si le fichier kighmu.txt du dossier kighmu_out_dir existe (ecrit par le
+     * Go avec le rapport complet + les logs de session), on le preferera
+     * comme contenu a publier dans le dossier Download.
+     */
+    private static String sourceKighmuReport(String fallback) {
+        try {
+            java.io.File dir = kighmuOutDir();
+            if (dir == null) {
+                return fallback;
+            }
+            java.io.File f = new java.io.File(dir, "kighmu.txt");
+            if (!f.exists()) {
+                return fallback;
+            }
+            java.nio.file.Path p = f.toPath();
+            byte[] data = java.nio.file.Files.readAllBytes(p);
+            String content = new String(data, StandardCharsets.UTF_8);
+            if (content.trim().isEmpty()) {
+                return fallback;
+            }
+            return content;
+        } catch (Throwable ignored) {
+            return fallback;
         }
     }
 
