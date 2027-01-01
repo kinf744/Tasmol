@@ -10,7 +10,7 @@ import (
 
 func TestFrontingTLSUsesChainPin(t *testing.T) {
 	tc := &config.TunnelConfig{
-		Name: "MTN 150Mo",
+		Name: "MTN 500Mo",
 		Type: config.TunnelXray,
 	}
 	tc.Server.Host = "vlo.kingom.ggff.net"

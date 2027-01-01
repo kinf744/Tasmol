@@ -376,9 +376,9 @@ class APIHandler(BaseHTTPRequestHandler):
                 elif mode == "xray" and isp == "orange":
                     label = "Orange Illimité"
                 elif isp == "mtn" and tier == "150":
-                    label = "MTN 150Mo"
+                    label = "MTN 500Mo"
                 elif isp == "mtn" and tier == "100":
-                    label = "MTN 100Mo"
+                    label = "MTN 150Mo"
                 elif mode == "xray" and isp == "":
                     label = f"XRAY {tier}Mo"
                 elif mode == "orange_fast":

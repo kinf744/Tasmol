@@ -232,7 +232,7 @@ public class TasVpnService extends VpnService {
     /**
      * Construit un rapport de diagnostic detaille pour le fichier kighmu.txt.
      * Inclut les infos appareil, tunnel et statut pour aider a diagnostiquer
-     * les problemes de connexion (notamment MTN 100Mo/150Mo et Orange Fast 3).
+     * les problemes de connexion (notamment MTN 150Mo/500Mo et Orange Fast 3).
      */
     private static String buildKighmuReport(Context ctx, String tunnelId, String tunnelType,
                                             String status, String errorMsg) {
@@ -304,7 +304,7 @@ public class TasVpnService extends VpnService {
         sb.append("  - Si 'délai dépassé' : le serveur ne répond pas, problème de routage ou firewall.\n");
         sb.append("  - Si 'accès refusé' : identifiants invalides ou compte bloqué.\n");
         sb.append("  - Si le payload est rejeté : vérifiez le format HTTP et les [crlf].\n");
-        sb.append("  - Pour MTN 100Mo/150Mo : vérifiez que votre compte est encore valide\n");
+        sb.append("  - Pour MTN 150Mo/500Mo : vérifiez que votre compte est encore valide\n");
         sb.append("    et que vous avez du credit de données.\n");
         sb.append("  - Si le payload est rejeté : vérifiez le format HTTP et les [crlf]\n");
         sb.append("  - Fichier : Download/kighmu.txt sur votre telephone.\n");

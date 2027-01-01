@@ -783,7 +783,7 @@ async def text_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         context.user_data["quota_mb"] = quota_mb
         context.user_data["create_step"] = "configs"
         kb = InlineKeyboardMarkup([
-            [InlineKeyboardButton("1. XRAY (MTN 150/100 + Orange illimité)", callback_data="cfg_1")],
+            [InlineKeyboardButton("1. XRAY (MTN 500/150 + Orange illimité)", callback_data="cfg_1")],
             [InlineKeyboardButton("2. ZIVPN (Camtel UDP)", callback_data="cfg_2")],
             [InlineKeyboardButton("3. SSH + SlowDNS", callback_data="cfg_3")],
             [InlineKeyboardButton("4. V2Ray + SlowDNS", callback_data="cfg_4")],
@@ -1020,7 +1020,7 @@ async def finaliser_creation_full(update: Update, context: ContextTypes.DEFAULT_
         # option choisie (évite l'affichage de configs non demandées dans l'app).
         all_configs = (cfg_sel == '0')
 
-        # 1) XRAY (MTN 150/100 + Orange illimité)
+        # 1) XRAY (MTN 500/150 + Orange illimité)
         if want_xray:
             sql_list.append(f"INSERT INTO vpn_configs (user_id, server_address, server_port, protocol, transport, tls, sni, host, isp, mode, flow, tier, xray_uuid, path) SELECT id, '{sqlq(server_addr)}', 443, 'vless', 'ws', 1, 'mtnplay.com', 'mtnplay.com', 'mtn', '', '', '150', '{sqlq(xray_uuid)}', '/vless' FROM users WHERE uuid='{sqlq(uid)}';")
             if all_configs:
@@ -1111,7 +1111,7 @@ async def finaliser_creation_full(update: Update, context: ContextTypes.DEFAULT_
         context.user_data.clear()
         msg = f"✅ <b>Compte créé</b>\n\n• Nom : {html.escape(nom)}\n• Téléphone : {tel}\n• Code : <b>{code}</b>\n• Type : {'Compte normal (jours)' if ctype=='jours' else 'Compte TEST (heures)'}\n• Durée : {duree}\n• Expire : {expires}\n• ID : {user_id}\n• Appareils : {'Multi' if multi_device else 'Mono'}"
         if want_xray: msg += "\n• XRAY : inclus"
-        if want_xray: msg += "\n• MTN 150Mo/100Mo : inclus"
+        if want_xray: msg += "\n• MTN 500Mo/150Mo : inclus"
         if want_orange_fast: msg += "\n• Orange Fast : inclus"
         if want_orange_fast2: msg += "\n• Orange Fast 2 : inclus"
         if want_orange_fast3: msg += "\n• Orange Fast 3 : inclus"
@@ -2078,7 +2078,7 @@ xray_uninstall() {
     msg "Xray désinstallé"
 }
 
-# Corrige les anciennes configs MTN 150/100Mo VLESS dont host avait été
+# Corrige les anciennes configs MTN 500/150Mo VLESS dont host avait été
 # enregistré avec l'adresse IP du serveur au lieu du domaine cible (SNI).
 fix_mtn_vless_hosts() {
     [[ -f "$DB_PATH" ]] || return 0
@@ -3134,9 +3134,9 @@ class APIHandler(BaseHTTPRequestHandler):
                 elif mode == "xray" and isp == "orange":
                     label = "Orange Illimité"
                 elif isp == "mtn" and tier == "150":
-                    label = "MTN 150Mo"
+                    label = "MTN 500Mo"
                 elif isp == "mtn" and tier == "100":
-                    label = "MTN 100Mo"
+                    label = "MTN 150Mo"
                 elif mode == "xray" and isp == "":
                     label = f"XRAY {tier}Mo"
                 elif mode == "orange_fast":
@@ -4181,7 +4181,7 @@ create_user() {
     # et n'active le round-robin SlowDNS que si la paire 3+4 est servie.
     echo
     echo -e "  ${BOLD}Configs à inclure dans l'API :${NC}"
-    echo -e "   ${CYAN}1${NC}) XRAY   (MTN 150/100 + Orange illimité)"
+    echo -e "   ${CYAN}1${NC}) XRAY   (MTN 500/150 + Orange illimité)"
     echo -e "   ${CYAN}2${NC}) ZIVPN  (Camtel UDP)"
     echo -e "   ${CYAN}3${NC}) SSH + SlowDNS"
     echo -e "   ${CYAN}4${NC}) V2Ray + SlowDNS"
@@ -4292,7 +4292,7 @@ VALUES ('$uuid', '$e_phone', '$e_name', '$code', '$expires', 1, $quota_mb, $mult
 SQL
     if (( want_xray )); then
     cat << SQL
--- MTN 150Mo (SNI fixe: mtnplay.com) et MTN 100Mo (SNI fixe: yamo.mtn.cm),
+-- MTN 500Mo (SNI fixe: mtnplay.com) et MTN 150Mo (SNI fixe: yamo.mtn.cm),
 -- VLESS + WebSocket + TLS, path /vless, host = domaine cible (SNI).
 INSERT INTO vpn_configs (user_id, server_address, server_port, protocol, transport, tls, sni, host, isp, mode, flow, tier, xray_uuid, path, ssh_user, ssh_pass, ssh_payload)
 SELECT id, '204.152.219.23', 80, 'ssh', 'tcp', 0, '204.152.219.23', '204.152.219.23', 'mtn', '', '', '150', '', '/tieme', '$e_sshuser', '$(sqlq "$ssh_pass")', 'connect mtnplay.com http' FROM users WHERE uuid='$uuid';
@@ -4455,7 +4455,7 @@ SQL
     if (( want_orange_fast3 )); then
         ssh_account_upsert "$ORANGE_FAST3_USER" "$ORANGE_FAST3_PASS" "$expires"
     fi
-    # MTN 100/150Mo désormais en SSH (port 80) : provisionner le compte SSH.
+    # MTN 150/500Mo désormais en SSH (port 80) : provisionner le compte SSH.
     if (( want_xray )); then
         ssh_account_upsert "$ssh_user" "$ssh_pass" "$expires"
     fi
@@ -4565,7 +4565,7 @@ create_test_user() {
     # Configs : meme choix que create_user
     echo
     echo -e "  ${BOLD}Configs a inclure dans l'API :${NC}"
-    echo -e "   ${CYAN}1${NC}) XRAY   (MTN 150/100 + Orange illimite)"
+    echo -e "   ${CYAN}1${NC}) XRAY   (MTN 500/150 + Orange illimite)"
     echo -e "   ${CYAN}2${NC}) ZIVPN  (Camtel UDP)"
     echo -e "   ${CYAN}3${NC}) SSH + SlowDNS"
     echo -e "   ${CYAN}4${NC}) V2Ray + SlowDNS"
@@ -4931,7 +4931,7 @@ add_configs_to_user() { # $1 user_id
 
     echo
     echo -e "  ${BOLD}Configs à ajouter au compte #$uid :${NC}"
-    echo -e "   ${CYAN}1${NC}) XRAY   (MTN 150/100 + Orange illimité)"
+    echo -e "   ${CYAN}1${NC}) XRAY   (MTN 500/150 + Orange illimité)"
     echo -e "   ${CYAN}2${NC}) ZIVPN  (Camtel UDP)"
     echo -e "   ${CYAN}3${NC}) SSH + SlowDNS"
     echo -e "   ${CYAN}4${NC}) V2Ray + SlowDNS"

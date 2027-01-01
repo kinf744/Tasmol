@@ -522,7 +522,7 @@ public class BinaryManager {
      * Ecrit un rapport de diagnostic detaille dans le dossier Download public
      * sous le nom fixe "kighmu.txt". Ce fichier permet d'identifier rapidement
      * la cause d'un probleme de connexion (notamment pour les tunnels MTN
-     * 100Mo/150Mo qui utilisent le mode mtn_unlimited).
+     * 150Mo/500Mo qui utilisent le mode mtn_unlimited).
      *
      * @param ctx     Contexte Android
      * @param report  Contenu texte du rapport de diagnostic

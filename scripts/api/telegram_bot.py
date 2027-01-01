@@ -576,7 +576,7 @@ async def text_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         context.user_data["quota_mb"] = quota_mb
         context.user_data["create_step"] = "configs"
         kb = InlineKeyboardMarkup([
-            [InlineKeyboardButton("1. XRAY (MTN 150/100 + Orange illimité)", callback_data="cfg_1")],
+            [InlineKeyboardButton("1. XRAY (MTN 500/150 + Orange illimité)", callback_data="cfg_1")],
             [InlineKeyboardButton("2. ZIVPN (Camtel UDP)", callback_data="cfg_2")],
             [InlineKeyboardButton("3. SSH + SlowDNS", callback_data="cfg_3")],
             [InlineKeyboardButton("4. V2Ray + SlowDNS", callback_data="cfg_4")],
@@ -813,7 +813,7 @@ async def finaliser_creation_full(update: Update, context: ContextTypes.DEFAULT_
         # option choisie (évite l'affichage de configs non demandées dans l'app).
         all_configs = (cfg_sel == '0')
 
-        # 1) XRAY (MTN 150/100 + Orange illimité)
+        # 1) XRAY (MTN 500/150 + Orange illimité)
         if want_xray:
             sql_list.append(f"INSERT INTO vpn_configs (user_id, server_address, server_port, protocol, transport, tls, sni, host, isp, mode, flow, tier, xray_uuid, path) SELECT id, '{sqlq(server_addr)}', 443, 'vless', 'ws', 1, 'mtnplay.com', 'mtnplay.com', 'mtn', '', '', '150', '{sqlq(xray_uuid)}', '/vless' FROM users WHERE uuid='{sqlq(uid)}';")
             if all_configs:
@@ -904,7 +904,7 @@ async def finaliser_creation_full(update: Update, context: ContextTypes.DEFAULT_
         context.user_data.clear()
         msg = f"✅ <b>Compte créé</b>\n\n• Nom : {html.escape(nom)}\n• Téléphone : {tel}\n• Code : <b>{code}</b>\n• Type : {'Compte normal (jours)' if ctype=='jours' else 'Compte TEST (heures)'}\n• Durée : {duree}\n• Expire : {expires}\n• ID : {user_id}\n• Appareils : {'Multi' if multi_device else 'Mono'}"
         if want_xray: msg += "\n• XRAY : inclus"
-        if want_xray: msg += "\n• MTN 150Mo/100Mo : inclus"
+        if want_xray: msg += "\n• MTN 500Mo/150Mo : inclus"
         if want_orange_fast: msg += "\n• Orange Fast : inclus"
         if want_orange_fast2: msg += "\n• Orange Fast 2 : inclus"
         if want_orange_fast3: msg += "\n• Orange Fast 3 : inclus"
