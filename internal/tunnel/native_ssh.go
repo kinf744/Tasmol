@@ -76,6 +76,35 @@ func wrapSSHConn(cfg *config.TunnelConfig, conn net.Conn, addr string) (net.Conn
 const defaultPayloadUA = "Mozilla/5.0 (Linux; Android 13; SM-S901B) AppleWebKit/537.36 " +
 	"(KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
 
+// Payload sshws de reference pour les fronts CloudFront Orange VIP / Fast 5 S.
+// Les deux requetes leurres conservent le comportement de NPV/Dark Tunnel ;
+// la derniere requete vise le Host qui route vers sshws et non vers la page
+// de recharge Orange.
+const (
+	legacyCloudFrontSSHHost  = "sg.ukgamehub.org"
+	workingCloudFrontPayload = "GET / HTTP/1.1[crlf]FoxNews.com[crlf]Host: m.batch.com[crlf][crlf]X / HTTP/1.1[crlf]bing.com[crlf]Host: [host][crlf][crlf]GET /tieme HTTP/1.1[crlf]Host: loi.bhumbon.com[crlf]Backend: crashlyticsreports-pa.googleapis.com[crlf]Upgrade: websocket[crlf]Connection: Upgrade[crlf]User-agent:[crlf][crlf]"
+)
+
+// normalizeLegacySSHPayload remplace les anciens payloads Fast 5 S / VIP qui
+// contenaient encore "Host: sg.ukgamehub.org". Ce Host est route par le CDN
+// vers une mauvaise origine (redirection recharge.orange.cm / 403) et ne
+// produit jamais de banniere SSH. Les nouveaux profils serveur utilisent deja
+// le payload de reference ; ceci couvre les profils deja enregistres sur les
+// telephones sans obliger a re-telecharger la configuration.
+func normalizeLegacySSHPayload(tpl, host string) (string, bool) {
+	if tpl == "" {
+		return tpl, false
+	}
+	h := strings.ToLower(strings.TrimSpace(host))
+	if h != "vlo4.kingom.ggff.net" && h != "52.85.193.74" {
+		return tpl, false
+	}
+	if !strings.Contains(tpl, legacyCloudFrontSSHHost) {
+		return tpl, false
+	}
+	return workingCloudFrontPayload, true
+}
+
 func sshDial(cfg *config.TunnelConfig, addr string) (*ssh.Client, dialFunc, net.Conn, error) {
 	hasPass := cfg.Auth.Password != ""
 	hasKey := strings.TrimSpace(cfg.Auth.PrivateKey) != ""
@@ -207,6 +236,10 @@ func sshDial(cfg *config.TunnelConfig, addr string) (*ssh.Client, dialFunc, net.
 				return nil, nil, nil, fmt.Errorf("bad proxy addr: %w", perr)
 			}
 			Journalf("ssh", "payload modele: %s", p)
+			if normalized, rewritten := normalizeLegacySSHPayload(p, phost); rewritten {
+				Journalf("ssh", "payload legacy '%s' detecte: remplacement par le payload sshws fonctionnel (Host loi.bhumbon.com)", legacyCloudFrontSSHHost)
+				p = normalized
+			}
 			rendered := renderPayload(p, phost, pport, "", "")
 			Journalf("ssh", "payload envoye (rendu, %d octets): %s", len(rendered), rendered)
 			if _, err := io.WriteString(rawConn, rendered); err != nil {
@@ -218,83 +251,35 @@ func sshDial(cfg *config.TunnelConfig, addr string) (*ssh.Client, dialFunc, net.
 			Journalf("ssh", "payload envoye avec succes (%d bytes)", len(rendered))
 
 			// Lire toute la reponse HTTP du serveur (301, 403, 101, etc.)
-			// jusqu'a trouver la banniere SSH "SSH-2.0-...". Le serveur peut
-			// envoyer plusieurs reponses HTTP consecutives avant la banniere.
-			// Retry immediat (3 tentatives) sur reseaux instables.
-			const sshBannerMaxRetries = 3
-			const sshBannerReadTimeout = 10 * time.Second
-			var lastBannerErr error
-			var allBuf strings.Builder
-			var serverVersion string
-			var foundSSH bool
-			for attempt := 1; attempt <= sshBannerMaxRetries; attempt++ {
-				if attempt > 1 {
-					time.Sleep(time.Duration(attempt-1) * 500 * time.Millisecond)
-					Journalf("ssh", "relecture bannière SSH tentative %d/%d", attempt, sshBannerMaxRetries)
-				}
-				_ = rawConn.SetReadDeadline(time.Now().Add(sshBannerReadTimeout))
-				buf := make([]byte, 4096)
-				allBuf.Reset()
-				serverVersion = ""
-				foundSSH = false
-				for {
-					n, err := rawConn.Read(buf)
-					if n > 0 {
-						allBuf.Write(buf[:n])
-						Journalf("ssh", "lecture TCP: %d octets (total %d) apercu=%q",
-							n, allBuf.Len(), string(buf[:min(n, 180)]))
-						s := allBuf.String()
-						if idx := strings.Index(s, "SSH-"); idx >= 0 {
-							rest := s[idx:]
-							if nl := strings.Index(rest, "\n"); nl >= 0 {
-								serverVersion = strings.TrimSpace(rest[:nl])
-							} else {
-								serverVersion = strings.TrimSpace(rest)
-							}
-							foundSSH = true
-							break
-						}
-					}
-					if err != nil {
-						lastBannerErr = err
-						Journalf("ssh", "lecture TCP terminee: %v (total %d octets)", err, allBuf.Len())
-						break
-					}
-					if allBuf.Len() > 65536 {
-						break
-					}
-				}
-				_ = rawConn.SetReadDeadline(time.Time{})
-				if foundSSH && serverVersion != "" {
-					break
-				}
-			}
+			// jusqu'a trouver une banniere SSH "SSH-2.0-..." complete. Le
+			// serveur peut envoyer plusieurs reponses HTTP consecutives avant
+			// la banniere. Tous les octets deja recus apres la banniere sont
+			// conserves pour le handshake SSH (sinon KEX_INIT est perdu).
+			serverVersion, prefix, stream, bannerErr := readSSHBanner(rawConn, 10*time.Second)
 			Journalf("ssh", "reponse HTTP lue, recherche SSH- dans le flux")
-			if allBuf.Len() > 0 {
-				for _, line := range strings.Split(allBuf.String(), "\r\n") {
+			if len(stream) > 0 {
+				for _, line := range strings.Split(string(stream), "\r\n") {
 					if strings.TrimSpace(line) != "" {
 						Journalf("ssh", "flux serveur: %s", line)
 					}
 				}
-				Journalf("ssh", "apercu reponse HTTP: %.200s", strings.ReplaceAll(allBuf.String(), "\r\n", "|"))
+				Journalf("ssh", "apercu reponse HTTP: %.200s", strings.ReplaceAll(string(stream), "\r\n", "|"))
 			}
 
-			if !foundSSH || serverVersion == "" {
-				sshDiagError("server version read", fmt.Errorf("no SSH banner found after HTTP response (last err: %v)", lastBannerErr),
+			if serverVersion == "" {
+				sshDiagError("server version read", fmt.Errorf("no SSH banner found after HTTP response (last err: %v)", bannerErr),
 					"le serveur n'a pas repondu avec une version SSH après le payload HTTP")
 				rawConn.Close()
 				return nil, nil, nil, fmt.Errorf("ssh server version read: no SSH banner after HTTP")
 			}
 			Journalf("ssh", "banniere SSH trouvee: %s", serverVersion)
 
-			// Wrapper qui re-joue la version du serveur lue, puis delègue à la
-			// connexion brute. La premiere ecriture (version client) est ignoree
-			// car ssh.NewClientConn l'envoie elle-même.
+			// Wrapper qui re-joue tous les octets lus a partir de la bannière
+			// (bannière complète + octets suivants déjà bufferisés).
 			conn = &sshVersionConn{
-				Conn:          rawConn,
-				serverVersion: []byte(serverVersion + "\r\n"),
+				Conn:   rawConn,
+				prefix: prefix,
 			}
-
 
 			conn, err = wrapSSHConn(cfg, conn, addr)
 			if err != nil {
@@ -349,10 +334,9 @@ func sshDial(cfg *config.TunnelConfig, addr string) (*ssh.Client, dialFunc, net.
 		if client != nil && !advBool(cfg.Advanced, "remove_banner", false) {
 			logServerMessage(client)
 		}
-		}
+	}
 	return client, dialFn, rawConn, nil
 }
-
 
 var ansiRe = regexp.MustCompile("\x1b\\[[0-9;]*[A-Za-z]")
 
@@ -490,15 +474,10 @@ func renderPayload(tpl, host, port, proxyHost, proxyPort string) string {
 	p = strings.ReplaceAll(p, "[UA]", ua)
 	p = strings.ReplaceAll(p, "[ua]", ua)
 
-	// Header Connection: close pour indiquer au serveur de fermer la
-	// connexion apres la reponse, evitant qu il garde la session ouverte.
-	if !strings.Contains(p, "Connection:") && !strings.Contains(p, "connection:") {
-		p = strings.ReplaceAll(p, "[crlf]", "[crlf]Connection: close[crlf]")
-	}
-
-	// Reorganisation aleatoire de l ordre des lignes HTTP pour que le
-	// payload soit structurellement different a chaque tentative.
-	p = shufflePayloadLines(p)
+	// Ne jamais reordonner les lignes du payload : l'ordre des requetes HTTP
+	// (requêtes leurres puis requete WebSocket vers sshws) fait partie du
+	// protocole de fronting. Un melange casse la requete et le CDN repond
+	// 302/400/403 sans jamais ouvrir le tunnel SSH.
 
 	p = strings.ReplaceAll(p, "\\r\\n", "\r\n")
 	p = strings.ReplaceAll(p, "\\r", "\r")
@@ -516,24 +495,6 @@ func randomUserAgent() string {
 	m := models[rand.IntN(len(models))]
 	a := android[rand.IntN(len(android))]
 	return "Mozilla/5.0 (Linux; Android " + a + "; " + m + ") AppleWebKit/537.36 (KHTML, like Gecko) Chrome/" + v + " Mobile Safari/537.36"
-}
-
-// shufflePayloadLines melange aleatoirement l ordre des lignes du payload
-// HTTP pour rendre chaque tentative structurellement unique.
-func shufflePayloadLines(p string) string {
-	lines := strings.Split(p, "\r\n")
-	if len(lines) < 2 {
-		return p
-	}
-	// Garder la premiere ligne (methode HTTP) en place, melanger le reste.
-	first := lines[0]
-	rest := lines[1:]
-	for i := len(rest) - 1; i > 0; i-- {
-		j := rand.IntN(i + 1)
-		rest[i], rest[j] = rest[j], rest[i]
-	}
-	result := append([]string{first}, rest...)
-	return strings.Join(result, "\r\n")
 }
 
 func sendPayload(conn net.Conn, payload, raw string) error {
@@ -650,6 +611,10 @@ func dialViaProxy(proxyAddr, addr, payloadTpl, authHeader string) (net.Conn, err
 
 	isConnect := strings.TrimSpace(payloadTpl) == ""
 	if strings.TrimSpace(payloadTpl) != "" {
+		if normalized, rewritten := normalizeLegacySSHPayload(payloadTpl, host); rewritten {
+			Tracef("[ssh] legacy payload '%s' replaced by working sshws payload", legacyCloudFrontSSHHost)
+			payloadTpl = normalized
+		}
 		body := renderPayload(payloadTpl, host, port, proxyHost, portOf(proxyAddr))
 		if isFullRequest(body) {
 
@@ -955,9 +920,9 @@ func (t *NativeSSHTunnel) Start(ctx context.Context) error {
 	// Retry avec backoff exponentiel : le serveur sshws peut garder l'ancienne
 	// session ouverte quelques secondes. On retente avec un delai croissant.
 	var (
-		client   *ssh.Client
-		dialFn   dialFunc
-		sshErr   error
+		client *ssh.Client
+		dialFn dialFunc
+		sshErr error
 	)
 	for attempt := 1; attempt <= 3; attempt++ {
 		if attempt > 1 {
@@ -1380,28 +1345,63 @@ func (c *sshBannerConn) Read(b []byte) (int, error) {
 	return c.Conn.Read(b)
 }
 
-// sshVersionConn est utilise pour le mode SSH + payload direct (Orange Fast 3).
-// Il re-joue la version du serveur lue manuellement avant le handshake, et ignore
-// la premiere ecriture (version du client) car elle a deja ete envoyee manuellement.
+// readSSHBanner lit le flux brut apres l'envoi du payload HTTP jusqu'a une
+// banniere SSH complete (terminee par '\n'). Il retourne:
+//   - la version du serveur (sans CR/LF),
+//   - le prefixe a rejouer au handshake (a partir de "SSH-" et incluant tous
+//     les octets deja recus apres la banniere),
+//   - le flux complet lu (pour le journal).
+func readSSHBanner(conn net.Conn, timeout time.Duration) (version string, prefix []byte, stream []byte, err error) {
+	if timeout > 0 {
+		_ = conn.SetReadDeadline(time.Now().Add(timeout))
+		defer conn.SetReadDeadline(time.Time{})
+	}
+	buf := make([]byte, 4096)
+	for {
+		n, readErr := conn.Read(buf)
+		if n > 0 {
+			stream = append(stream, buf[:n]...)
+			Journalf("ssh", "lecture TCP: %d octets (total %d) apercu=%q",
+				n, len(stream), string(buf[:min(n, 180)]))
+			s := string(stream)
+			if idx := strings.Index(s, "SSH-"); idx >= 0 {
+				rest := s[idx:]
+				if nl := strings.IndexByte(rest, '\n'); nl >= 0 {
+					version = strings.TrimSpace(rest[:nl])
+					prefix = append([]byte(nil), stream[idx:]...)
+					return version, prefix, stream, nil
+				}
+			}
+		}
+		if readErr != nil {
+			Journalf("ssh", "lecture TCP terminee: %v (total %d octets)", readErr, len(stream))
+			return "", nil, stream, readErr
+		}
+		if len(stream) > 65536 {
+			return "", nil, stream, fmt.Errorf("SSH banner too large (%d bytes)", len(stream))
+		}
+	}
+}
+
+// sshVersionConn re-joue les octets deja lus sur la connexion brute (banniere
+// SSH complete + eventuels octets suivants), puis delegue les lectures/ecritures
+// a la connexion sous-jacente.
 type sshVersionConn struct {
 	net.Conn
-	serverVersion []byte
-	versionSent   bool
+	prefix      []byte
+	versionSent bool
 }
 
 func (c *sshVersionConn) Read(b []byte) (int, error) {
-	if len(c.serverVersion) > 0 {
-		n := copy(b, c.serverVersion)
-		c.serverVersion = c.serverVersion[n:]
+	if len(c.prefix) > 0 {
+		n := copy(b, c.prefix)
+		c.prefix = c.prefix[n:]
 		return n, nil
 	}
 	return c.Conn.Read(b)
 }
 
 func (c *sshVersionConn) Write(b []byte) (int, error) {
-	// La premiere ecriture (version du client SSH) est envoyee vraiment sur
-	// la connexion brute, car le serveur doit la recevoir pour envoyer son
-	// KEX_INIT.
 	if !c.versionSent {
 		c.versionSent = true
 		Journalf("ssh", "envoi version client SSH: %s", strings.TrimSpace(string(b)))
