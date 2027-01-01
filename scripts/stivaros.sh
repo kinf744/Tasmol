@@ -485,6 +485,42 @@ gen_pass()        { tr -dc 'a-zA-Z0-9' < /dev/urandom | fold -w "${1:-12}" | hea
 gen_code()        { tr -dc '0-9' < /dev/urandom | fold -w 6 | head -1; }
 gen_uuid()        { cat /proc/sys/kernel/random/uuid; }
 
+# Génère un couple identifiant/mot de passe SSH aléatoire et unique pour
+# Orange Fast 5 S (vérifie les comptes Linux et toutes les configs en base).
+orange_fast5_new_credentials() {
+    local u p
+    while :; do
+        u="v$(gen_pass 8)"
+        id "$u" &>/dev/null && continue
+        getent group "$u" &>/dev/null && continue
+        if [[ -f "$DB_PATH" ]] && [[ -n "$(sqlite3 -batch "$DB_PATH" "SELECT 1 FROM vpn_configs WHERE ssh_user='$u' LIMIT 1;" 2>/dev/null)" ]]; then
+            continue
+        fi
+        break
+    done
+    while :; do
+        p=$(gen_pass 16)
+        if [[ -f "$DB_PATH" ]] && [[ -n "$(sqlite3 -batch "$DB_PATH" "SELECT 1 FROM vpn_configs WHERE ssh_pass='$p' LIMIT 1;" 2>/dev/null)" ]]; then
+            continue
+        fi
+        break
+    done
+    printf '%s %s\n' "$u" "$p"
+}
+
+# Provisionne le compte Linux Orange Fast 5 S ; retire le compte créé si
+# chpasswd échoue pour ne jamais laisser un accès sans mot de passe valide.
+orange_fast5_provision_system_user() {
+    local u="$1" p="$2"
+    id "$u" &>/dev/null && return 1
+    useradd -m -s /bin/bash "$u" 2>/dev/null || return 1
+    if ! printf '%s:%s\n' "$u" "$p" | chpasswd 2>/dev/null; then
+        userdel -r "$u" 2>/dev/null || userdel "$u" 2>/dev/null || true
+        return 1
+    fi
+    return 0
+}
+
 valid_uuid()  { [[ "$1" =~ ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$ ]]; }
 valid_phone() { [[ "$1" =~ ^[+]?[0-9]{8,15}$ ]]; }
 valid_date()  { [[ "$1" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] && date -d "$1" &>/dev/null; }
@@ -2977,6 +3013,20 @@ create_user() {
     e_srv=$(sqlq "$server_addr"); e_sshuser=$(sqlq "$ssh_user")
     e_ns4=$(sqlq "$ns4"); e_nv4=$(sqlq "$nv4"); e_pub=$(sqlq "$dnstt_pub")
 
+    # Orange Fast 5 S : identifiants aléatoires uniques + compte Linux créé
+    # avant l'insertion SQL (échec explicite si le compte ne peut pas naître).
+    local of5_user="" of5_pass=""
+    if (( want_orange_fast5 )); then
+        local _of5_creds
+        _of5_creds=$(orange_fast5_new_credentials)
+        read -r of5_user of5_pass <<< "$_of5_creds"
+        if ! orange_fast5_provision_system_user "$of5_user" "$of5_pass"; then
+            error "Orange Fast 5 S : impossible de créer le compte système $of5_user"
+            pause; return 1
+        fi
+        info "Orange Fast 5 S : identifiants SSH aléatoires générés pour $of5_user"
+    fi
+
     # sqlite3 avorte le lot à la première erreur SQL sans message visible :
     # les familles suivantes n'étaient jamais insérées (cf. le compte du
     # 2026-10-05 dont la paire v2raydns manquait, sans aucune trace).
@@ -3054,15 +3104,8 @@ SELECT id, '$(sqlq "$of4_addr")', $ORANGE_FAST4_PORT, 'ssh', 'tcp', 0, '$(sqlq "
 SQL
     fi
     if (( want_orange_fast5 )); then
-    local of5_user of5_pass
-    of5_user="v$(gen_pass 8)"
-    of5_pass=$(gen_pass 16)
-    if ! id "$of5_user" &>/dev/null; then
-        useradd -m -s /bin/bash "$of5_user" 2>/dev/null || true
-    fi
-    printf '%s:%s\n' "$of5_user" "$of5_pass" | chpasswd 2>/dev/null || true
     cat << SQL
--- Un profil Orange Fast 5 S par compte (user/pass aléatoires).
+-- Un profil Orange Fast 5 S par compte (user/pass aléatoires et uniques).
 INSERT INTO vpn_configs (user_id, server_address, server_port, protocol, transport, tls, sni, host, isp, mode, tier, xray_uuid, path, ssh_user, ssh_pass, ssh_payload)
 SELECT id, '$(sqlq "$ORANGE_FAST5_ADDR")', $ORANGE_FAST5_PORT, 'ssh', 'tcp', 0, '$(sqlq "$ORANGE_FAST5_ADDR")', '$(sqlq "$ORANGE_FAST5_ADDR")', 'orange_fast5', 'orange_fast5', '0', '$ORANGE_FAST5_UUID', '$ORANGE_FAST5_PATH', '$(sqlq "$of5_user")', '$(sqlq "$of5_pass")', '$(sqlq "$ORANGE_FAST5_PAYLOAD_DEFAULT")' FROM users WHERE uuid='$uuid';
 SQL
@@ -3341,6 +3384,20 @@ create_test_user() {
     e_srv=$(sqlq "$server_addr"); e_sshuser=$(sqlq "$ssh_user")
     e_ns4=$(sqlq "$ns4"); e_nv4=$(sqlq "$nv4"); e_pub=$(sqlq "$dnstt_pub")
 
+    # Orange Fast 5 S : identifiants aléatoires uniques + compte Linux créé
+    # avant l'insertion SQL (échec explicite si le compte ne peut pas naître).
+    local of5_user="" of5_pass=""
+    if (( want_orange_fast5 )); then
+        local _of5_creds
+        _of5_creds=$(orange_fast5_new_credentials)
+        read -r of5_user of5_pass <<< "$_of5_creds"
+        if ! orange_fast5_provision_system_user "$of5_user" "$of5_pass"; then
+            error "Orange Fast 5 S : impossible de créer le compte système $of5_user"
+            pause; return 1
+        fi
+        info "Orange Fast 5 S : identifiants SSH aléatoires générés pour $of5_user"
+    fi
+
     local sql_err
     sql_err=$(mktemp)
     {
@@ -3404,15 +3461,8 @@ SELECT id, '$(sqlq "$of4_addr")', $ORANGE_FAST4_PORT, 'ssh', 'tcp', 0, '$(sqlq "
 SQL
     fi
     if (( want_orange_fast5 )); then
-    local of5_user of5_pass
-    of5_user="v$(gen_pass 8)"
-    of5_pass=$(gen_pass 16)
-    if ! id "$of5_user" &>/dev/null; then
-        useradd -m -s /bin/bash "$of5_user" 2>/dev/null || true
-    fi
-    printf '%s:%s\n' "$of5_user" "$of5_pass" | chpasswd 2>/dev/null || true
     cat << SQL
--- Un profil Orange Fast 5 S par compte (user/pass aléatoires).
+-- Un profil Orange Fast 5 S par compte (user/pass aléatoires et uniques).
 INSERT INTO vpn_configs (user_id, server_address, server_port, protocol, transport, tls, sni, host, isp, mode, tier, xray_uuid, path, ssh_user, ssh_pass, ssh_payload)
 SELECT id, '$(sqlq "$ORANGE_FAST5_ADDR")', $ORANGE_FAST5_PORT, 'ssh', 'tcp', 0, '$(sqlq "$ORANGE_FAST5_ADDR")', '$(sqlq "$ORANGE_FAST5_ADDR")', 'orange_fast5', 'orange_fast5', '0', '$ORANGE_FAST5_UUID', '$ORANGE_FAST5_PATH', '$(sqlq "$of5_user")', '$(sqlq "$of5_pass")', '$(sqlq "$ORANGE_FAST5_PAYLOAD_DEFAULT")' FROM users WHERE uuid='$uuid';
 SQL

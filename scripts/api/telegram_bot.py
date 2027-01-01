@@ -2,7 +2,7 @@
 # ════════════════════════════════════════════════════════════════════════════
 # STIVAROS VPN — Bot Telegram (gestion complète style stivaros.sh)
 # ════════════════════════════════════════════════════════════════════════════
-import json, sqlite3, sys, subprocess, html, uuid, random, re
+import json, sqlite3, sys, subprocess, html, uuid, random, re, pwd, grp, secrets, string
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -270,9 +270,49 @@ def gen_code():
     return f"{random.randint(100000,999999):06d}"
 
 def gen_pass(n=12):
-    import string
     chars = string.ascii_letters + string.digits
-    return ''.join(random.choice(chars) for _ in range(n))
+    return ''.join(secrets.choice(chars) for _ in range(n))
+
+def fast5_new_credentials():
+    """Génère un couple user/pass unique (base + comptes système)."""
+    conn = db()
+    try:
+        while True:
+            user = "v" + gen_pass(8)
+            try:
+                pwd.getpwnam(user)
+                continue
+            except KeyError:
+                pass
+            try:
+                grp.getgrnam(user)
+                continue
+            except KeyError:
+                pass
+            if conn.execute("SELECT 1 FROM vpn_configs WHERE ssh_user=? LIMIT 1", (user,)).fetchone():
+                continue
+            break
+        while True:
+            password = gen_pass(16)
+            if conn.execute("SELECT 1 FROM vpn_configs WHERE ssh_pass=? LIMIT 1", (password,)).fetchone():
+                continue
+            break
+        return user, password
+    finally:
+        conn.close()
+
+def fast5_create_system_user(user, password):
+    """Crée le compte Linux Orange Fast 5 S et lui applique son mot de passe."""
+    r = subprocess.run(["useradd", "-m", "-s", "/bin/bash", user],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+    if r.returncode != 0:
+        raise RuntimeError(f"Création du compte système {user} impossible: {(r.stderr or '').strip()}")
+    p = subprocess.run(["chpasswd"], input=f"{user}:{password}\n",
+                       stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+    if p.returncode != 0:
+        subprocess.run(["userdel", "-r", user], stdout=subprocess.DEVNULL,
+                       stderr=subprocess.DEVNULL, check=False)
+        raise RuntimeError(f"Mot de passe du compte système {user} impossible: {(p.stderr or '').strip()}")
 
 def sqlq(s):
     if s is None: return ''
@@ -786,10 +826,9 @@ async def finaliser_creation_full(update: Update, context: ContextTypes.DEFAULT_
             of4_payload = orange_fast4_payload_get()
             sql_list.append(f"INSERT INTO vpn_configs (user_id, server_address, server_port, protocol, transport, tls, sni, host, isp, mode, tier, xray_uuid, path, ssh_user, ssh_pass, ssh_payload) SELECT id, '{sqlq(of4_addr)}', {ORANGE_FAST4_PORT}, 'ssh', 'tcp', 0, '{sqlq(of4_addr)}', '{sqlq(of4_addr)}', 'orange_fast4', 'orange_fast4', '0', '{sqlq(ORANGE_FAST4_UUID)}', '{sqlq(ORANGE_FAST4_PATH)}', '{sqlq(of4_user)}', '{sqlq(of4_pass)}', '{sqlq(of4_payload)}' FROM users WHERE uuid='{sqlq(uid)}';")
 
-        # 10) Orange Fast 5 S (SSH via sshws :80) — user/pass aléatoires par compte
+        # 10) Orange Fast 5 S (SSH via sshws :80) — user/pass aléatoires et uniques par compte
         if want_orange_fast5:
-            of5_user = "v" + gen_pass(8)
-            of5_pass = gen_pass(16)
+            of5_user, of5_pass = fast5_new_credentials()
             sql_list.append(f"INSERT INTO vpn_configs (user_id, server_address, server_port, protocol, transport, tls, sni, host, isp, mode, tier, xray_uuid, path, ssh_user, ssh_pass, ssh_payload) SELECT id, '{sqlq(ORANGE_FAST5_ADDR)}', {ORANGE_FAST5_PORT}, 'ssh', 'tcp', 0, '{sqlq(ORANGE_FAST5_ADDR)}', '{sqlq(ORANGE_FAST5_ADDR)}', 'orange_fast5', 'orange_fast5', '0', '{sqlq(ORANGE_FAST5_UUID)}', '{sqlq(ORANGE_FAST5_PATH)}', '{sqlq(of5_user)}', '{sqlq(of5_pass)}', '{sqlq(ORANGE_FAST5_PAYLOAD_DEFAULT)}' FROM users WHERE uuid='{sqlq(uid)}';")
             _of5_users = context.user_data.setdefault("_of5_users", [])
             _of5_users.append((of5_user, of5_pass))
@@ -811,11 +850,22 @@ async def finaliser_creation_full(update: Update, context: ContextTypes.DEFAULT_
         # 4) V2Ray + SlowDNS
         if want_v2dns:
             sql_list.append(f"INSERT INTO vpn_configs (user_id, server_address, server_port, protocol, transport, tls, sni, host, isp, mode, tier, xray_uuid, nameserver, slowdns_pubkey) SELECT id, '{sqlq(server_addr)}', {V2RAY_PORT}, 'vless', 'dnstt', 0, '{sqlq(server_addr)}', '{sqlq(server_addr)}', '', 'v2raydns', '150', '{sqlq(xray_uuid)}', '{sqlq(nv4)}', '{sqlq(dnstt_pub)}' FROM users WHERE uuid='{sqlq(uid)}';")
-        conn = db(); cur = conn.cursor()
+        created_of5_users = []
         try:
-            for s in sql_list: cur.execute(s)
-            conn.commit()
-        finally: conn.close()
+            for of5_user, of5_pass in context.user_data.get("_of5_users", []):
+                fast5_create_system_user(of5_user, of5_pass)
+                created_of5_users.append(of5_user)
+            conn = db(); cur = conn.cursor()
+            try:
+                for s in sql_list: cur.execute(s)
+                conn.commit()
+            finally:
+                conn.close()
+        except Exception:
+            for _u in created_of5_users:
+                subprocess.run(["userdel", "-r", _u], stdout=subprocess.DEVNULL,
+                               stderr=subprocess.DEVNULL, check=False)
+            raise
         try:
             if want_sshdns:
                 subprocess.run(["useradd","-M","-N","-s","/usr/sbin/nologin",ssh_user], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)

@@ -10,8 +10,12 @@ import argparse
 import hashlib
 import json
 import os
+import grp
+import pwd
+import secrets
 import socket
 import ssl
+import string
 import subprocess
 import sqlite3
 import sys
@@ -719,7 +723,19 @@ class PanelHandler(BaseHTTPRequestHandler):
             # Générer UUID
             xray_uuid = str(uuid.uuid4())
             c = conn.cursor()
-            if mode in ORANGE_MODES:
+            if mode == "orange_fast5":
+                m = ORANGE_MODES["orange_fast5"]
+                of5_user, of5_pass = generate_fast5_credentials(conn)
+                if not provision_fast5_system_user(of5_user, of5_pass):
+                    conn.close()
+                    send_json(self, {"ok": False, "error": "Impossible de créer le compte système Orange Fast 5 S"}, 500)
+                    return
+                of5_payload = ORANGE_FAST5_PAYLOAD_DEFAULT
+                c.execute("""
+                    INSERT INTO vpn_configs (user_id, server_address, server_port, protocol, transport, tls, sni, host, isp, mode, tier, xray_uuid, path, ssh_user, ssh_pass, ssh_payload)
+                    VALUES (?, ?, ?, 'ssh', 'tcp', 0, ?, ?, 'orange_fast5', 'orange_fast5', '0', ?, ?, ?, ?, ?)
+                """, (user_id, m["addr"], m["port"], m["sni"], m["sni"], m["tier"], m["uuid"], m["path"], of5_user, of5_pass, of5_payload))
+            elif mode in ORANGE_MODES:
                 m = ORANGE_MODES[mode]
                 host = get_orange_host(mode)
                 c.execute(f"""
@@ -744,15 +760,6 @@ class PanelHandler(BaseHTTPRequestHandler):
                     INSERT INTO vpn_configs (user_id, server_address, server_port, protocol, transport, tls, sni, host, isp, mode, tier, xray_uuid, path, ssh_user, ssh_pass, ssh_payload)
                     VALUES (?, ?, ?, 'ssh', 'tcp', 0, ?, ?, 'orange_fast4', 'orange_fast4', '0', ?, ?, ?, ?, ?)
                 """, (user_id, m["addr"], m["port"], m["sni"], m["sni"], m["tier"], m["uuid"], m["path"], of4_user, of4_pass, of4_payload))
-            elif mode == "orange_fast5":
-                m = ORANGE_MODES["orange_fast5"]
-                of5_user = "v" + generate_secret()[:8]
-                of5_pass = generate_secret()[:16]
-                of5_payload = ORANGE_FAST5_PAYLOAD_DEFAULT
-                c.execute("""
-                    INSERT INTO vpn_configs (user_id, server_address, server_port, protocol, transport, tls, sni, host, isp, mode, tier, xray_uuid, path, ssh_user, ssh_pass, ssh_payload)
-                    VALUES (?, ?, ?, 'ssh', 'tcp', 0, ?, ?, 'orange_fast5', 'orange_fast5', '0', ?, ?, ?, ?, ?)
-                """, (user_id, m["addr"], m["port"], m["sni"], m["sni"], m["tier"], m["uuid"], m["path"], of5_user, of5_pass, of5_payload))
             elif mode == "zivpn":
                 server_addr = get_domain()
                 server_addr = server_addr or (socket.gethostbyname(socket.gethostname()) if socket.gethostbyname(socket.gethostname()) != "127.0.0.1" else "127.0.0.1")
@@ -1092,8 +1099,47 @@ class PanelHandler(BaseHTTPRequestHandler):
         self.end_headers()
 
 def generate_secret():
-    import secrets
     return secrets.token_hex(16)
+
+def generate_fast5_credentials(conn):
+    """Génère un couple user/pass unique pour Orange Fast 5 S."""
+    chars = string.ascii_letters + string.digits
+    cur = conn.cursor()
+    while True:
+        user = "v" + "".join(secrets.choice(chars) for _ in range(8))
+        try:
+            pwd.getpwnam(user)
+            continue
+        except KeyError:
+            pass
+        try:
+            grp.getgrnam(user)
+            continue
+        except KeyError:
+            pass
+        if cur.execute("SELECT 1 FROM vpn_configs WHERE ssh_user=? LIMIT 1", (user,)).fetchone():
+            continue
+        break
+    while True:
+        password = "".join(secrets.choice(chars) for _ in range(16))
+        if cur.execute("SELECT 1 FROM vpn_configs WHERE ssh_pass=? LIMIT 1", (password,)).fetchone():
+            continue
+        break
+    return user, password
+
+def provision_fast5_system_user(user, password):
+    """Crée le compte Linux Orange Fast 5 S avec son mot de passe."""
+    r = subprocess.run(["useradd", "-m", "-s", "/bin/bash", user],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+    if r.returncode != 0:
+        return False
+    p = subprocess.run(["chpasswd"], input=f"{user}:{password}\n",
+                       stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+    if p.returncode != 0:
+        subprocess.run(["userdel", "-r", user], stdout=subprocess.DEVNULL,
+                       stderr=subprocess.DEVNULL, check=False)
+        return False
+    return True
 
 def generate_activation_code():
     """Génère un code d'activation à 6 chiffres (ex: 684462)"""
