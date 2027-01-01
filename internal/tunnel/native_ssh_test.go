@@ -25,7 +25,7 @@ func TestRenderPayloadKeepsLineOrder(t *testing.T) {
 func TestNormalizeLegacySSHPayload(t *testing.T) {
 	legacy := "GET / HTTP/1.1[crlf]Host: [host][crlf][crlf]GET / HTTP/1.1[crlf]Host: sg.ukgamehub.org[crlf]Backend: x[crlf][crlf]"
 
-	got, rewritten := normalizeLegacySSHPayload(legacy, "vlo4.kingom.ggff.net")
+	got, rewritten := normalizeLegacySSHPayload(legacy)
 	if !rewritten {
 		t.Fatal("le payload legacy Fast5 doit etre remplace")
 	}
@@ -36,13 +36,14 @@ func TestNormalizeLegacySSHPayload(t *testing.T) {
 		t.Fatalf("le payload de reference sshws doit etre conserve: %q", got)
 	}
 
-	if got, rewritten = normalizeLegacySSHPayload(legacy, "52.85.193.74"); !rewritten {
+	if got, rewritten = normalizeLegacySSHPayload(legacy); !rewritten {
 		t.Fatal("le payload legacy VIP doit etre remplace")
 	}
-	if got, rewritten = normalizeLegacySSHPayload(legacy, "99.86.91.72"); rewritten || got != legacy {
+	fast4 := "GET / HTTP/1.1[crlf]FoxNews.com;www.epicgames.com[crlf]Host: m.batch.com[crlf][crlf]GET / HTTP/1.1[crlf]Host: sg.ukgamehub.org[crlf][crlf]"
+	if got, rewritten = normalizeLegacySSHPayload(fast4); rewritten || got != fast4 {
 		t.Fatal("les payloads Fast3/Fast4 ne doivent pas etre modifies")
 	}
-	if got, rewritten = normalizeLegacySSHPayload(workingCloudFrontPayload, "vlo4.kingom.ggff.net"); rewritten || got != workingCloudFrontPayload {
+	if got, rewritten = normalizeLegacySSHPayload(workingCloudFrontPayload); rewritten || got != workingCloudFrontPayload {
 		t.Fatal("le payload de reference ne doit pas etre modifie")
 	}
 }

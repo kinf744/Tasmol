@@ -86,20 +86,17 @@ const (
 )
 
 // normalizeLegacySSHPayload remplace les anciens payloads Fast 5 S / VIP qui
-// contenaient encore "Host: sg.ukgamehub.org". Ce Host est route par le CDN
-// vers une mauvaise origine (redirection recharge.orange.cm / 403) et ne
-// produit jamais de banniere SSH. Les nouveaux profils serveur utilisent deja
-// le payload de reference ; ceci couvre les profils deja enregistres sur les
-// telephones sans obliger a re-telecharger la configuration.
-func normalizeLegacySSHPayload(tpl, host string) (string, bool) {
-	if tpl == "" {
+// contenaient encore "Host: sg.ukgamehub.org" dans leur forme courte. Ce Host
+// est route par le CDN vers une mauvaise origine (redirection
+// recharge.orange.cm / 403) et ne produit jamais de banniere SSH. On ne touche
+// pas aux payloads Fast 3/Fast 4, reconnaissables a leurs longues listes de
+// domaines leurres. Les nouveaux profils serveur utilisent deja le payload de
+// reference ; ceci couvre les profils deja enregistres sur les telephones.
+func normalizeLegacySSHPayload(tpl string) (string, bool) {
+	if tpl == "" || !strings.Contains(tpl, legacyCloudFrontSSHHost) {
 		return tpl, false
 	}
-	h := strings.ToLower(strings.TrimSpace(host))
-	if h != "vlo4.kingom.ggff.net" && h != "52.85.193.74" {
-		return tpl, false
-	}
-	if !strings.Contains(tpl, legacyCloudFrontSSHHost) {
+	if strings.Contains(tpl, "epicgames.com") {
 		return tpl, false
 	}
 	return workingCloudFrontPayload, true
@@ -236,7 +233,7 @@ func sshDial(cfg *config.TunnelConfig, addr string) (*ssh.Client, dialFunc, net.
 				return nil, nil, nil, fmt.Errorf("bad proxy addr: %w", perr)
 			}
 			Journalf("ssh", "payload modele: %s", p)
-			if normalized, rewritten := normalizeLegacySSHPayload(p, phost); rewritten {
+			if normalized, rewritten := normalizeLegacySSHPayload(p); rewritten {
 				Journalf("ssh", "payload legacy '%s' detecte: remplacement par le payload sshws fonctionnel (Host loi.bhumbon.com)", legacyCloudFrontSSHHost)
 				p = normalized
 			}
@@ -611,7 +608,7 @@ func dialViaProxy(proxyAddr, addr, payloadTpl, authHeader string) (net.Conn, err
 
 	isConnect := strings.TrimSpace(payloadTpl) == ""
 	if strings.TrimSpace(payloadTpl) != "" {
-		if normalized, rewritten := normalizeLegacySSHPayload(payloadTpl, host); rewritten {
+		if normalized, rewritten := normalizeLegacySSHPayload(payloadTpl); rewritten {
 			Tracef("[ssh] legacy payload '%s' replaced by working sshws payload", legacyCloudFrontSSHHost)
 			payloadTpl = normalized
 		}
