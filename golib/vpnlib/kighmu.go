@@ -95,6 +95,8 @@ func WriteKighmuReport(cfg *config.Config, outDir string) (string, error) {
 
 // WriteKighmuReport (méthode Controller) écrit le rapport pour la config du contrôleur.
 // NOTE : doit être appelé avec c.mu tenu (comme depuis Start).
+// Si le journal de session existe (c.logPath), son contenu est également
+// ajouté au fichier kighmu.txt afin d'y inclure le détail en temps réel.
 func (c *Controller) WriteKighmuReport() (string, error) {
 	if c.cfgMgr == nil {
 		return "", errors.New("no config manager")
@@ -106,5 +108,18 @@ func (c *Controller) WriteKighmuReport() (string, error) {
 	if c.kighmuOutDir == "" {
 		return "", errors.New("kighmu_out_dir requis")
 	}
-	return WriteKighmuReport(cfg, c.kighmuOutDir)
+	path, err := WriteKighmuReport(cfg, c.kighmuOutDir)
+	if err != nil {
+		return "", err
+	}
+	if c.logPath != "" {
+		if data, rerr := os.ReadFile(c.logPath); rerr == nil {
+			f, oerr := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0600)
+			if oerr == nil {
+				_, _ = f.Write(data)
+				f.Close()
+			}
+		}
+	}
+	return path, nil
 }
