@@ -269,11 +269,21 @@ def main():
     conn.commit()
 
     # Purge des credentials dans chaque tunnel pour les bloqués.
+    # On verrouille tous les logins SSH appartenant au compte, sauf ceux
+    # partagés avec d'autres comptes (ex: Orange Fast 3/4 "prop").
     for u in blocked:
-        # SSH système (le login créé par le panel est préfixé de "u").
-        ssh_user = "u" + "".join(c for c in (u["phone"] or "") if c.isdigit())
-        if ssh_user != "u":
-            subprocess.run(["usermod", "-L", ssh_user], capture_output=True)
+        try:
+            logins = [r[0] for r in conn.execute(
+                "SELECT DISTINCT ssh_user FROM vpn_configs"
+                " WHERE user_id=? AND ssh_user != ''", (u["id"],)).fetchall()]
+            for login in logins:
+                dup = conn.execute(
+                    "SELECT COUNT(*) FROM vpn_configs WHERE ssh_user=?"
+                    " AND id<>?", (login, u["id"])).fetchone()[0]
+                if dup == 0:
+                    subprocess.run(["usermod", "-L", login], capture_output=True)
+        except Exception:
+            pass
         sys.stderr.write("[quota] BLOQUE: %s (%s)\n" % (u["name"], u["uuid"]))
     conn.close()
     save_state(state)

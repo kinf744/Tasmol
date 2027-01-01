@@ -601,14 +601,9 @@ class APIHandler(BaseHTTPRequestHandler):
                 return self._send({"success": False, "message": "Invalid numeric fields"}, 400)
             if not uuid or (bytes_up == 0 and bytes_down == 0):
                 return self._send({"success": False, "message": "Missing fields"}, 400)
-            conn = get_db()
-            # Mettre à jour bytes_used pour l'utilisateur correspondant à l'UUID
-            conn.execute("""
-                UPDATE users SET bytes_used = COALESCE(bytes_used, 0) + ?
-                WHERE uuid = ? AND active = 1
-            """, (bytes_down, uuid))  # On compte le download comme usage principal
-            conn.commit()
-            conn.close()
+            # Le quota est piloté par les compteurs serveur (nftables pour
+            # les tunnels SSH, stats Xray/V2Ray/ZIVPN). Les rapports clients
+            # ne sont volontairement pas ajoutés pour éviter un double comptage.
             return self._send({"success": True})
 
         if path == "/api/v1/crash/report":
