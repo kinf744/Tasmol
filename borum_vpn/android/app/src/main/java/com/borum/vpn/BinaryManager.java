@@ -567,35 +567,11 @@ public class BinaryManager {
         try {
             android.net.Uri uri =
                     android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI;
+            // 1) Supprimer les eventuelles lignes kighmu.txt deja presentes
             String sel = android.provider.MediaStore.Downloads.DISPLAY_NAME + "=?";
             java.lang.String[] selArgs = {"kighmu.txt"};
-            android.content.Cursor cur =
-                    ctx.getContentResolver().query(uri, null, sel, selArgs, null);
-            if (cur != null) {
-                try {
-                    if (cur.moveToFirst()) {
-                        int idCol = cur.getColumnIndex(
-                                android.provider.MediaStore.Downloads._ID);
-                        if (idCol >= 0) {
-                            long id = cur.getLong(idCol);
-                            android.net.Uri contentUri =
-                                    android.net.ContentUris.withAppendedId(uri, id);
-                            try (java.io.OutputStream out =
-                                         ctx.getContentResolver()
-                                                 .openOutputStream(contentUri)) {
-                                if (out != null) {
-                                    out.write((report + "\n").getBytes(
-                                            StandardCharsets.UTF_8));
-                                    out.flush();
-                                }
-                            }
-                            return;
-                        }
-                    }
-                } finally {
-                    cur.close();
-                }
-            }
+            ctx.getContentResolver().delete(uri, sel, selArgs);
+            // 2) Creer une nouvelle ligne kighmu.txt
             byte[] bytes = (report + "\n").getBytes(StandardCharsets.UTF_8);
             android.content.ContentValues cv = new android.content.ContentValues();
             cv.put(android.provider.MediaStore.Downloads.DISPLAY_NAME, "kighmu.txt");
