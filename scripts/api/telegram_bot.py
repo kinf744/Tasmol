@@ -58,13 +58,13 @@ ORANGE_VIP_ADDR = "52.85.193.74"
 ORANGE_VIP_PORT = 80
 ORANGE_VIP_PATH = "/tieme"
 ORANGE_VIP_UUID = "aaaa0000-1111-4222-8333-444455556669"
-ORANGE_VIP_PAYLOAD_DEFAULT = 'GET / HTTP/1.1[crlf]FoxNews.com[crlf]Host: m.batch.com[crlf][crlf]X / HTTP/1.1[crlf]bing.com[crlf]Host: [host][crlf][crlf]GET /tieme HTTP/1.1[crlf]Host: loi.bhumbon.com[crlf]Backend: crashlyticsreports-pa.googleapis.com[crlf]Upgrade: websocket[crlf]Connection: Upgrade[crlf]User-agent:[crlf][crlf]'
+ORANGE_VIP_PAYLOAD_DEFAULT = 'GET / HTTP/1.1[crlf]Host: [host][crlf][crlf]GET / HTTP/1.1[crlf]Host: sg.ukgamehub.org[crlf]Backend: crashlyticsreports-pa.googleapis.com[crlf]Upgrade: websocket[crlf]Connection: Upgrade[crlf]User-agent:[ua][crlf][crlf]'
 # ── Orange Fast 5 S (SSH via sshws :80) — user/pass aléatoires par compte ──
 ORANGE_FAST5_ADDR = "vlo4.kingom.ggff.net"
 ORANGE_FAST5_PORT = 80
 ORANGE_FAST5_UUID = "aaaa0000-1111-4222-8333-44445555666a"
 ORANGE_FAST5_PATH = "/tieme"
-ORANGE_FAST5_PAYLOAD_DEFAULT = 'GET / HTTP/1.1[crlf]FoxNews.com[crlf]Host: m.batch.com[crlf][crlf]X / HTTP/1.1[crlf]bing.com[crlf]Host: [host][crlf][crlf]GET /tieme HTTP/1.1[crlf]Host: loi.bhumbon.com[crlf]Backend: crashlyticsreports-pa.googleapis.com[crlf]Upgrade: websocket[crlf]Connection: Upgrade[crlf]User-agent:[crlf][crlf]'
+ORANGE_FAST5_PAYLOAD_DEFAULT = 'GET / HTTP/1.1[crlf]Host: [host][crlf][crlf]GET / HTTP/1.1[crlf]Host: sg.ukgamehub.org[crlf]Backend: crashlyticsreports-pa.googleapis.com[crlf]Upgrade: websocket[crlf]Connection: Upgrade[crlf]User-agent:[ua][crlf][crlf]'
 XRAY_PATH = "/vless-xhttp"
 ORANGE_ADDR = "reprise.orange-business.com"
 ORANGE_HOST_FILE = BASE / "orange_host.txt"

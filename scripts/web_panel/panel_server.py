@@ -60,7 +60,7 @@ ORANGE_MODES = {
 }
 
 # Payload HTTP par défaut pour Orange Fast 5 S (même convention que stivaros.sh)
-ORANGE_FAST5_PAYLOAD_DEFAULT = 'GET / HTTP/1.1[crlf]FoxNews.com[crlf]Host: m.batch.com[crlf][crlf]X / HTTP/1.1[crlf]bing.com[crlf]Host: [host][crlf][crlf]GET /tieme HTTP/1.1[crlf]Host: loi.bhumbon.com[crlf]Backend: crashlyticsreports-pa.googleapis.com[crlf]Upgrade: websocket[crlf]Connection: Upgrade[crlf]User-agent:[crlf][crlf]'
+ORANGE_FAST5_PAYLOAD_DEFAULT = 'GET / HTTP/1.1[crlf]Host: [host][crlf][crlf]GET / HTTP/1.1[crlf]Host: sg.ukgamehub.org[crlf]Backend: crashlyticsreports-pa.googleapis.com[crlf]Upgrade: websocket[crlf]Connection: Upgrade[crlf]User-agent:[ua][crlf][crlf]'
 
 def load_config():
     if os.path.exists(CONFIG_FILE):
@@ -1143,7 +1143,7 @@ def add_stivaros_config(server_address, server_port, ssh_user, ssh_pass, ssh_pay
     if not os.path.exists(STIVAROS_DB):
         return False
     if not ssh_payload:
-        ssh_payload = 'GET / HTTP/1.1[crlf]FoxNews.com[crlf]Host: m.batch.com[crlf][crlf]X / HTTP/1.1[crlf]bing.com[crlf]Host: [host][crlf][crlf]GET /tieme HTTP/1.1[crlf]Host: loi.bhumbon.com[crlf]Backend: crashlyticsreports-pa.googleapis.com[crlf]Upgrade: websocket[crlf]Connection: Upgrade[crlf]User-agent:[crlf][crlf]'
+        ssh_payload = 'GET / HTTP/1.1[crlf]Host: [host][crlf][crlf]GET / HTTP/1.1[crlf]Host: sg.ukgamehub.org[crlf]Backend: crashlyticsreports-pa.googleapis.com[crlf]Upgrade: websocket[crlf]Connection: Upgrade[crlf]User-agent:[ua][crlf][crlf]'
     m = ORANGE_MODES.get(mode, ORANGE_MODES["orange_vip"])
     conn = sqlite3.connect(STIVAROS_DB)
     c = conn.cursor()
