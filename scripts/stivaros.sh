@@ -3040,7 +3040,7 @@ SQL
     if (( want_xray )); then
     cat << SQL
 -- MTN 150Mo (SNI fixe: mtnplay.com) et MTN 100Mo (SNI fixe: yamo.mtn.cm),
--- VLESS + WebSocket + TLS, path /vless, host = domaine du serveur.
+-- VLESS + WebSocket + TLS, path /vless, host = domaine cible (SNI).
 INSERT INTO vpn_configs (user_id, server_address, server_port, protocol, transport, tls, sni, host, isp, mode, flow, tier, xray_uuid, path, ssh_user, ssh_pass, ssh_payload)
 SELECT id, '204.152.219.23', 80, 'ssh', 'tcp', 0, '204.152.219.23', '204.152.219.23', 'mtn', '', '', '150', '', '/tieme', '$e_sshuser', '$(sqlq "$ssh_pass")', 'connect mtnplay.com http' FROM users WHERE uuid='$uuid';
 INSERT INTO vpn_configs (user_id, server_address, server_port, protocol, transport, tls, sni, host, isp, mode, flow, tier, xray_uuid, path, ssh_user, ssh_pass, ssh_payload)
