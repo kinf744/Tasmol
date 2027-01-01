@@ -266,6 +266,24 @@ def get_domain():
         pass
     return ""
 
+def sync_tunnel_credentials():
+    """Resynchronise Xray, V2Ray et ZIVPN avec la base (UUIDs/identifiants actifs)."""
+    candidates = [
+        ["bash", "/opt/stivaros/stivaros.sh", "--sync-only"],
+        ["/usr/local/bin/stivaros-sync"],
+        ["bash", "/usr/local/bin/stivaros.sh", "--sync-only"],
+    ]
+    for argv in candidates:
+        target = argv[1] if argv[0] == "bash" else argv[0]
+        if not Path(target).exists():
+            continue
+        try:
+            subprocess.run(argv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                           timeout=120, check=False)
+        except Exception:
+            pass
+        return
+
 def gen_code():
     return f"{random.randint(100000,999999):06d}"
 
@@ -882,11 +900,7 @@ async def finaliser_creation_full(update: Update, context: ContextTypes.DEFAULT_
             if want_xray: subprocess.run(["systemctl","reload-or-restart","xray"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
         except Exception:pass
         # Synchroniser Xray et V2Ray avec les UUIDs actifs (y compris le nouveau compte)
-        try:
-            subprocess.run(["bash", "/opt/stivaros/stivaros.sh", "--sync-only"],
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
-        except Exception:
-            pass
+        sync_tunnel_credentials()
         context.user_data.clear()
         msg = f"✅ <b>Compte créé</b>\n\n• Nom : {html.escape(nom)}\n• Téléphone : {tel}\n• Code : <b>{code}</b>\n• Type : {'Compte normal (jours)' if ctype=='jours' else 'Compte TEST (heures)'}\n• Durée : {duree}\n• Expire : {expires}\n• ID : {user_id}\n• Appareils : {'Multi' if multi_device else 'Mono'}"
         if want_xray: msg += "\n• XRAY : inclus"
@@ -990,6 +1004,8 @@ async def delete_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
             cur.execute("DELETE FROM vpn_configs WHERE user_id=?", (uid,))
             cur.execute("DELETE FROM users WHERE id=?", (uid,))
         conn.commit(); conn.close()
+        if noms or ids:
+            sync_tunnel_credentials()
         liste = ", ".join(f"#{i}" for i in ids)
         nom_txt = ", ".join(html.escape(n or "?") for n in noms)
         await update.message.reply_text(f"✅ Comptes {liste} ({nom_txt}) supprimés avec leurs configs.", reply_markup=BACK_KB)
@@ -1117,6 +1133,7 @@ async def cleanup_expired_tests_cmd(update: Update, context: ContextTypes.DEFAUL
             cur.execute("DELETE FROM vpn_configs WHERE user_id=?", (r["id"],))
             cur.execute("DELETE FROM users WHERE id=?", (r["id"],))
         conn.commit(); conn.close()
+        sync_tunnel_credentials()
         liste = ", ".join(f"#{r['id']} ({html.escape(r['name'] or '-')}, {r['phone']}, exp {r['expires_at']})" for r in to_delete)
         await update.message.reply_text(f"🗑 <b>Comptes TEST expirés supprimés</b> ({len(to_delete)} compte(s)) :\n{liste}", parse_mode="HTML", reply_markup=BACK_KB)
     except Exception as e:
@@ -1136,6 +1153,7 @@ def cleanup_expired_tests_auto():
         conn.close()
         if ids:
             log(f"Nettoyage auto: {len(ids)} compte(s) TEST expiré(s) supprimé(s)")
+            sync_tunnel_credentials()
     except Exception as e:
         log(f"Erreur nettoyage auto: {e}")
 
