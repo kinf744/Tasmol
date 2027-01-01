@@ -269,6 +269,10 @@ public class BinaryManager {
         p.put("tmp_dir", ctx.getCacheDir().getAbsolutePath());
 
         p.put("log_dir", logDir().getAbsolutePath());
+        File kighmuDir = kighmuOutDir();
+        if (kighmuDir != null) {
+            p.put("kighmu_out_dir", kighmuDir.getAbsolutePath());
+        }
 
         p.put("log_quiet", true);
 
@@ -320,6 +324,22 @@ public class BinaryManager {
             d.mkdirs();
         }
         return d;
+    }
+
+    public static File kighmuOutDir() {
+        try {
+            java.io.File d = android.os.Environment.getExternalStoragePublicDirectory(
+                    android.os.Environment.DIRECTORY_DOWNLOADS);
+            if (d == null) {
+                d = VPNApplication.getInstance().getExternalFilesDir(null);
+            }
+            if (d != null && !d.exists()) {
+                d.mkdirs();
+            }
+            return d;
+        } catch (Exception ignored) {
+            return null;
+        }
     }
 
     public static File logFile() {

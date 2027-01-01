@@ -70,6 +70,8 @@ type startParams struct {
 	LogQuiet *bool `json:"log_quiet"`
 
 	TmpDir string `json:"tmp_dir"`
+
+	KighmuOutDir string `json:"kighmu_out_dir"`
 }
 
 type Controller struct {
@@ -114,12 +116,8 @@ type Controller struct {
 	logPath    string
 	rrLastTry  map[string]time.Time
 
-	
-	
-	
-	
-	
-	
+	kighmuOutDir string
+
 	stopRequested atomic.Bool
 }
 
@@ -292,6 +290,7 @@ func (c *Controller) Start(paramsJSON string) string {
 
 	c.cancelHolder.Store(context.CancelFunc(c.cancel))
 	c.cfgMgr = cfgMgr
+	c.kighmuOutDir = p.KighmuOutDir
 	c.vpn = vpn
 	c.tunFd = p.TunFd
 	c.mtu = p.MTU
@@ -371,6 +370,12 @@ func (c *Controller) Start(paramsJSON string) string {
 	if c.autoFollow {
 		c.wg.Add(1)
 		go c.followLoop()
+	}
+
+	if c.kighmuOutDir != "" {
+		if _, err := c.WriteKighmuReport(); err != nil {
+			tunnel.Connf("session", "kighmu report: %v", err)
+		}
 	}
 
 	return ""
