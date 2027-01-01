@@ -1,0 +1,344 @@
+========================================
+BORUM VPN - RAPPORT DIAGNOSTIC kighmu.txt
+========================================
+Date/Heure exacte : 2026-11-21 10:06:11.438
+Appareil   : ITEL itel P662L
+Android  : 12 (API 31)
+CPU      : armeabi-v7a
+----------------------------------------
+TUNNEL
+  ID         : 1795170546600422440
+  Type       : ssh
+  Statut     : TUN_ETABLIE
+  Adresse    : 
+  Port       : 0
+  SNI        : 
+  Path       : 
+  Host       : 
+  UUID       : 
+  Network    : 
+  Security   : 
+  MTU        : 1300
+----------------------------------------
+RESEAU
+  Disponible : OUI
+----------------------------------------
+ETAPES DE CONNEXION (Orange Fast 3 / SSH Payload)
+------------------------------------------------
+  [2026-11-21 10:06:11.438] 1. Connexion TCP vers :0
+  [2026-11-21 10:06:11.438] 2. Envoi du payload HTTP personnalisÃ©
+  [2026-11-21 10:06:11.438] 3. Rejet des rÃ©ponses HTTP du serveur (301/200/autres)
+  [2026-11-21 10:06:11.438] 4. Envoi de la version client SSH (SSH-2.0-BorumVPN)
+  [2026-11-21 10:06:11.438] 5. Lecture de la version serveur SSH
+  [2026-11-21 10:06:11.438] 6. Handshake SSH (authentification utilisateur/mot de passe)
+  [2026-11-21 10:06:11.438] 7. Ã‰tablissement du tunnel SOCKS5
+  [2026-11-21 10:06:11.438] 8. Plan de donnÃ©es dÃ©marrÃ©
+
+LOGS SSH / BANNIÃˆRES SERVEUR (bruts)
+------------------------------------
+  [2026-11-21 10:06:11.438] Connexion SSH vers :0
+  [2026-11-21 10:06:11.438] Statut actuel : TUN_ETABLIE
+  [2026-11-21 10:06:11.438] BanniÃ¨re SSH : en attente de rÃ©ception...
+  [2026-11-21 10:06:11.438] Message serveur : en attente de rÃ©ception...
+  [2026-11-21 10:06:11.438] VÃ©rification des identifiants (user/pass)...
+  [2026-11-21 10:06:11.438] Erreur dÃ©tectÃ©e : aucune
+
+CONSEILS DEPANNAGE
+  - Si 'overflow reading version string' : le serveur renvoie du HTTP au lieu d'une banniÃ¨re SSH,
+    vÃ©rifiez le format du payload (jetons [crlf] corrects, pas d'enveloppe CONNECT HTTP).
+  - Si 'serveur injoignable' : vÃ©rifiez la connectivitÃ© rÃ©seau vers l'adresse et le port.
+  - Si 'connexion sÃ©curisÃ©e Ã©chouÃ©e' : certificat TLS invalide ou serveur ne parle pas TLS.
+  - Si 'dÃ©lai dÃ©passÃ©' : le serveur ne rÃ©pond pas, problÃ¨me de routage ou firewall.
+  - Si 'accÃ¨s refusÃ©' : identifiants invalides ou compte bloquÃ©.
+  - Si le payload est rejetÃ© : vÃ©rifiez le format HTTP et les [crlf].
+  - Pour MTN 100Mo/150Mo : vÃ©rifiez que votre compte est encore valide
+    et que vous avez du credit de donnÃ©es.
+  - Si le payload est rejetÃ© : vÃ©rifiez le format HTTP et les [crlf]
+  - Fichier : Download/kighmu.txt sur votre telephone.
+========================================
+
+========================================
+LOGS DU TUNNEL GO (en direct)
+========================================
+11:28:37.971  [APP] DÃ©marrage Borum VPN
+11:29:01.465  [APP] DÃ©marrage Borum VPN
+11:29:06.593  [Orange Fast 3] SSH + payload: 99.86.91.72:80 payload=true
+11:39:21.531  [connection] [app] >>> CONNEXION demandee tunnel=1795170546600422440 gen=1 autoReconnect=true
+11:39:21.537  [connection] [app] >>> demarrage boucle de connexion gen=1 tunnel=1795170546600422440 maxAttempts=10 retryDelayMs=5000 autoReconnect=true
+11:39:21.624  [connection] [app] tentative 1/10 gen=1 tunnel=1795170546600422440 retryDelayMs=5000
+11:39:22.224  [connection] [app] TUN etablie fd=124 gen=1 tentative=1
+11:39:22  [udp] Connecting udp server from udp setting
+11:39:22  [udp] started Tunnel Thread
+11:39:22  [udp] Please wait a moment
+11:39:22  [udp] starting tunnel service
+11:39:22.459  [connection] [app] controleur Go publie gen=1 tentative=1
+10:39:22.468  [connection] [session] starting session
+10:39:22.482  [connection] [session] mode=single active="1795170546600422440"
+10:39:22.484  [journal] [session] starting helper "Orange Fast 3"
+10:39:22.484  [connection] [ssh] profile "Orange Fast 3" (id=1795170546600422440)
+10:39:22.484  [connection] [ssh]   type=ssh protocol=SSH-payload engine=native (in-process SSH)
+10:39:22.485  [connection] [ssh]   target=99.86.91.72:80
+10:39:22.485  [connection] [ssh]   user=danaelssh-damope auth: password=on private_key=off passphrase=off
+10:39:22.485  [connection] [ssh]   payload: GET / HTTP/1.1[crlf]FoxNews.com[crlf]Host: m.batch.com[crlf][crlf]X / HTTP/1.1[crlf]bing.com[crlf]Host: [host][crlf][crlf]GET /tieme HTTP/1.1[crlf]Host: d76eob7wpy03j.cloudfront.net[crlf]Backend: crasâ€¦
+10:39:22.485  [connection] [ssh]   udpgw: port=(global) transparent_dns=on
+10:39:22.523  [journal] [ssh] payload envoye: GET / HTTP/1.1
+FoxNews.com
+Host: m.batch.com
+
+X / HTTP/1.1
+bing.com
+Host: 99.86.91.72
+
+GET /tieme HTTP/1.1
+Host: d76eob7wpy03j.cloudfront.net
+Backend: crashlyticsreports-pa.googleapis.com
+Upgrade: websocket
+Connection: Upgrade
+User-agent:
+
+
+10:39:22.527  [journal] [ssh] payload envoye avec succes (255 bytes)
+10:39:27.528  [journal] [ssh] reponse HTTP lue (2295 bytes), recherche SSH- dans le flux
+10:39:27.529  [journal] [ssh] apercu reponse HTTP: HTTP/1.1 301 Moved Permanently
+|Server: CloudFront
+|Date: Fri, 20 Nov 2026 10:39:23 GMT
+|Content-Type: text/html
+|Content-Length: 167
+|Connection: keep-alive
+|Location: https://m.batch.com/
+|X-Cache: 
+11:39:27.562  [error] [app] plan de donnÃ©es ECHEC gen=1 tentative=1 tunnel=1795170546600422440 erreur={"error":"start tunnel Orange Fast 3: ssh dial failed: ssh server version read: no SSH banner after HTTP"}
+11:39:27.564  [error] [udp] SSH connection failed : {"error":"start tunnel Orange Fast 3: ssh dial failed: ssh server version read: no SSH banner after HTTP"}
+11:39:27.566  [error] [app] tentative 1/10 ECHEC gen=1 tunnel=1795170546600422440 type=java.lang.IllegalStateException msg=data plane: {"error":"start tunnel Orange Fast 3: ssh dial failed: ssh server version read: no SSH banner after HTTP"} stack=java.lang.IllegalStateException: data plane: {"error":"start tunnel Orange Fast 3: ssh dial failed: ssh server version read: no SSH banner after HTTP"}
+	at com.borum.vpn.TasVpnService.W(Unknown Source:846)
+	at com.borum.vpn.TasVpnService.J(Unknown Source:0)
+	at com.borum.vpn.TasVpnService.a(Unknown Source:0)
+	at n0.b3.run(Unknown Source:6)
+	at java.lang.Thread.run(Thread.java:920)
+
+11:39:27.681  [warning] [app] connect attempt 1/10 failed: data plane: {"error":"start tunnel Orange Fast 3: ssh dial failed: ssh server version read: no SSH banner after HTTP"} - retrying
+11:39:32.704  [connection] [app] tentative 2/10 gen=1 tunnel=1795170546600422440 retryDelayMs=5000
+11:39:32.959  [connection] [app] TUN etablie fd=126 gen=1 tentative=2
+11:39:33  [udp] Connecting udp server from udp setting
+11:39:33  [udp] started Tunnel Thread
+11:39:33  [udp] Please wait a moment
+11:39:33  [udp] starting tunnel service
+11:39:33.152  [connection] [app] controleur Go publie gen=1 tentative=2
+10:39:33.153  [connection] [session] starting session
+10:39:33.157  [connection] [session] mode=single active="1795170546600422440"
+10:39:33.157  [journal] [session] starting helper "Orange Fast 3"
+10:39:33.157  [connection] [ssh] profile "Orange Fast 3" (id=1795170546600422440)
+10:39:33.157  [connection] [ssh]   type=ssh protocol=SSH-payload engine=native (in-process SSH)
+10:39:33.157  [connection] [ssh]   target=99.86.91.72:80
+10:39:33.157  [connection] [ssh]   user=danaelssh-damope auth: password=on private_key=off passphrase=off
+10:39:33.157  [connection] [ssh]   payload: GET / HTTP/1.1[crlf]FoxNews.com[crlf]Host: m.batch.com[crlf][crlf]X / HTTP/1.1[crlf]bing.com[crlf]Host: [host][crlf][crlf]GET /tieme HTTP/1.1[crlf]Host: d76eob7wpy03j.cloudfront.net[crlf]Backend: crasâ€¦
+10:39:33.158  [connection] [ssh]   udpgw: port=(global) transparent_dns=on
+10:39:33.223  [journal] [ssh] payload envoye: GET / HTTP/1.1
+FoxNews.com
+Host: m.batch.com
+
+X / HTTP/1.1
+bing.com
+Host: 99.86.91.72
+
+GET /tieme HTTP/1.1
+Host: d76eob7wpy03j.cloudfront.net
+Backend: crashlyticsreports-pa.googleapis.com
+Upgrade: websocket
+Connection: Upgrade
+User-agent:
+
+
+10:39:33.224  [journal] [ssh] payload envoye avec succes (255 bytes)
+10:39:38.224  [journal] [ssh] reponse HTTP lue (2295 bytes), recherche SSH- dans le flux
+10:39:38.225  [journal] [ssh] apercu reponse HTTP: HTTP/1.1 301 Moved Permanently
+|Server: CloudFront
+|Date: Fri, 20 Nov 2026 10:39:34 GMT
+|Content-Type: text/html
+|Content-Length: 167
+|Connection: keep-alive
+|Location: https://m.batch.com/
+|X-Cache: 
+11:39:38.237  [error] [app] plan de donnÃ©es ECHEC gen=1 tentative=2 tunnel=1795170546600422440 erreur={"error":"start tunnel Orange Fast 3: ssh dial failed: ssh server version read: no SSH banner after HTTP"}
+11:39:38.238  [error] [udp] SSH connection failed : {"error":"start tunnel Orange Fast 3: ssh dial failed: ssh server version read: no SSH banner after HTTP"}
+11:39:38.239  [error] [app] tentative 2/10 ECHEC gen=1 tunnel=1795170546600422440 type=java.lang.IllegalStateException msg=data plane: {"error":"start tunnel Orange Fast 3: ssh dial failed: ssh server version read: no SSH banner after HTTP"} stack=java.lang.IllegalStateException: data plane: {"error":"start tunnel Orange Fast 3: ssh dial failed: ssh server version read: no SSH banner after HTTP"}
+	at com.borum.vpn.TasVpnService.W(Unknown Source:846)
+	at com.borum.vpn.TasVpnService.J(Unknown Source:0)
+	at com.borum.vpn.TasVpnService.a(Unknown Source:0)
+	at n0.b3.run(Unknown Source:6)
+	at java.lang.Thread.run(Thread.java:920)
+
+11:39:38.312  [warning] [app] connect attempt 2/10 failed: data plane: {"error":"start tunnel Orange Fast 3: ssh dial failed: ssh server version read: no SSH banner after HTTP"} - retrying
+11:39:43.334  [connection] [app] tentative 3/10 gen=1 tunnel=1795170546600422440 retryDelayMs=5000
+11:39:43.532  [connection] [app] TUN etablie fd=104 gen=1 tentative=3
+11:39:43  [udp] Connecting udp server from udp setting
+11:39:43  [udp] started Tunnel Thread
+11:39:43  [udp] Please wait a moment
+11:39:43  [udp] starting tunnel service
+11:39:43.738  [connection] [app] controleur Go publie gen=1 tentative=3
+10:39:43.739  [connection] [session] starting session
+10:39:43.743  [connection] [session] mode=single active="1795170546600422440"
+10:39:43.743  [journal] [session] starting helper "Orange Fast 3"
+10:39:43.743  [connection] [ssh] profile "Orange Fast 3" (id=1795170546600422440)
+10:39:43.743  [connection] [ssh]   type=ssh protocol=SSH-payload engine=native (in-process SSH)
+10:39:43.743  [connection] [ssh]   target=99.86.91.72:80
+10:39:43.743  [connection] [ssh]   user=danaelssh-damope auth: password=on private_key=off passphrase=off
+10:39:43.743  [connection] [ssh]   payload: GET / HTTP/1.1[crlf]FoxNews.com[crlf]Host: m.batch.com[crlf][crlf]X / HTTP/1.1[crlf]bing.com[crlf]Host: [host][crlf][crlf]GET /tieme HTTP/1.1[crlf]Host: d76eob7wpy03j.cloudfront.net[crlf]Backend: crasâ€¦
+10:39:43.744  [connection] [ssh]   udpgw: port=(global) transparent_dns=on
+10:39:43.821  [journal] [ssh] payload envoye: GET / HTTP/1.1
+FoxNews.com
+Host: m.batch.com
+
+X / HTTP/1.1
+bing.com
+Host: 99.86.91.72
+
+GET /tieme HTTP/1.1
+Host: d76eob7wpy03j.cloudfront.net
+Backend: crashlyticsreports-pa.googleapis.com
+Upgrade: websocket
+Connection: Upgrade
+User-agent:
+
+
+10:39:43.822  [journal] [ssh] payload envoye avec succes (255 bytes)
+10:39:48.824  [journal] [ssh] reponse HTTP lue (2295 bytes), recherche SSH- dans le flux
+10:39:48.824  [journal] [ssh] apercu reponse HTTP: HTTP/1.1 301 Moved Permanently
+|Server: CloudFront
+|Date: Fri, 20 Nov 2026 10:39:45 GMT
+|Content-Type: text/html
+|Content-Length: 167
+|Connection: keep-alive
+|Location: https://m.batch.com/
+|X-Cache: 
+11:39:48.837  [error] [app] plan de donnÃ©es ECHEC gen=1 tentative=3 tunnel=1795170546600422440 erreur={"error":"start tunnel Orange Fast 3: ssh dial failed: ssh server version read: no SSH banner after HTTP"}
+11:39:48.840  [error] [udp] SSH connection failed : {"error":"start tunnel Orange Fast 3: ssh dial failed: ssh server version read: no SSH banner after HTTP"}
+11:39:48.842  [error] [app] tentative 3/10 ECHEC gen=1 tunnel=1795170546600422440 type=java.lang.IllegalStateException msg=data plane: {"error":"start tunnel Orange Fast 3: ssh dial failed: ssh server version read: no SSH banner after HTTP"} stack=java.lang.IllegalStateException: data plane: {"error":"start tunnel Orange Fast 3: ssh dial failed: ssh server version read: no SSH banner after HTTP"}
+	at com.borum.vpn.TasVpnService.W(Unknown Source:846)
+	at com.borum.vpn.TasVpnService.J(Unknown Source:0)
+	at com.borum.vpn.TasVpnService.a(Unknown Source:0)
+	at n0.b3.run(Unknown Source:6)
+	at java.lang.Thread.run(Thread.java:920)
+
+11:39:48.934  [warning] [app] connect attempt 3/10 failed: data plane: {"error":"start tunnel Orange Fast 3: ssh dial failed: ssh server version read: no SSH banner after HTTP"} - retrying
+11:39:53.954  [connection] [app] tentative 4/10 gen=1 tunnel=1795170546600422440 retryDelayMs=5000
+11:39:54.184  [connection] [app] TUN etablie fd=106 gen=1 tentative=4
+11:39:54  [udp] Connecting udp server from udp setting
+11:39:54  [udp] started Tunnel Thread
+11:39:54  [udp] Please wait a moment
+11:39:54  [udp] starting tunnel service
+11:39:54.392  [connection] [app] controleur Go publie gen=1 tentative=4
+10:39:54.394  [connection] [session] starting session
+10:39:54.409  [connection] [session] mode=single active="1795170546600422440"
+10:39:54.410  [journal] [session] starting helper "Orange Fast 3"
+10:39:54.410  [connection] [ssh] profile "Orange Fast 3" (id=1795170546600422440)
+10:39:54.410  [connection] [ssh]   type=ssh protocol=SSH-payload engine=native (in-process SSH)
+10:39:54.410  [connection] [ssh]   target=99.86.91.72:80
+10:39:54.410  [connection] [ssh]   user=danaelssh-damope auth: password=on private_key=off passphrase=off
+10:39:54.410  [connection] [ssh]   payload: GET / HTTP/1.1[crlf]FoxNews.com[crlf]Host: m.batch.com[crlf][crlf]X / HTTP/1.1[crlf]bing.com[crlf]Host: [host][crlf][crlf]GET /tieme HTTP/1.1[crlf]Host: d76eob7wpy03j.cloudfront.net[crlf]Backend: crasâ€¦
+10:39:54.411  [connection] [ssh]   udpgw: port=(global) transparent_dns=on
+10:39:54.472  [journal] [ssh] payload envoye: GET / HTTP/1.1
+FoxNews.com
+Host: m.batch.com
+
+X / HTTP/1.1
+bing.com
+Host: 99.86.91.72
+
+GET /tieme HTTP/1.1
+Host: d76eob7wpy03j.cloudfront.net
+Backend: crashlyticsreports-pa.googleapis.com
+Upgrade: websocket
+Connection: Upgrade
+User-agent:
+
+
+10:39:54.473  [journal] [ssh] payload envoye avec succes (255 bytes)
+10:39:59.474  [journal] [ssh] reponse HTTP lue (2295 bytes), recherche SSH- dans le flux
+10:39:59.474  [journal] [ssh] apercu reponse HTTP: HTTP/1.1 301 Moved Permanently
+|Server: CloudFront
+|Date: Fri, 20 Nov 2026 10:39:55 GMT
+|Content-Type: text/html
+|Content-Length: 167
+|Connection: keep-alive
+|Location: https://m.batch.com/
+|X-Cache: 
+11:39:59.489  [error] [app] plan de donnÃ©es ECHEC gen=1 tentative=4 tunnel=1795170546600422440 erreur={"error":"start tunnel Orange Fast 3: ssh dial failed: ssh server version read: no SSH banner after HTTP"}
+11:39:59.490  [error] [udp] SSH connection failed : {"error":"start tunnel Orange Fast 3: ssh dial failed: ssh server version read: no SSH banner after HTTP"}
+11:39:59.492  [error] [app] tentative 4/10 ECHEC gen=1 tunnel=1795170546600422440 type=java.lang.IllegalStateException msg=data plane: {"error":"start tunnel Orange Fast 3: ssh dial failed: ssh server version read: no SSH banner after HTTP"} stack=java.lang.IllegalStateException: data plane: {"error":"start tunnel Orange Fast 3: ssh dial failed: ssh server version read: no SSH banner after HTTP"}
+	at com.borum.vpn.TasVpnService.W(Unknown Source:846)
+	at com.borum.vpn.TasVpnService.J(Unknown Source:0)
+	at com.borum.vpn.TasVpnService.a(Unknown Source:0)
+	at n0.b3.run(Unknown Source:6)
+	at java.lang.Thread.run(Thread.java:920)
+
+11:39:59.592  [warning] [app] connect attempt 4/10 failed: data plane: {"error":"start tunnel Orange Fast 3: ssh dial failed: ssh server version read: no SSH banner after HTTP"} - retrying
+11:40:04.613  [connection] [app] tentative 5/10 gen=1 tunnel=1795170546600422440 retryDelayMs=5000
+11:40:04.834  [connection] [app] TUN etablie fd=107 gen=1 tentative=5
+11:40:05  [udp] Connecting udp server from udp setting
+11:40:05  [udp] started Tunnel Thread
+11:40:05  [udp] Please wait a moment
+11:40:05  [udp] starting tunnel service
+11:40:05.040  [connection] [app] controleur Go publie gen=1 tentative=5
+10:40:05.041  [connection] [session] starting session
+10:40:05.045  [connection] [session] mode=single active="1795170546600422440"
+10:40:05.045  [journal] [session] starting helper "Orange Fast 3"
+10:40:05.045  [connection] [ssh] profile "Orange Fast 3" (id=1795170546600422440)
+10:40:05.045  [connection] [ssh]   type=ssh protocol=SSH-payload engine=native (in-process SSH)
+10:40:05.045  [connection] [ssh]   target=99.86.91.72:80
+10:40:05.045  [connection] [ssh]   user=danaelssh-damope auth: password=on private_key=off passphrase=off
+10:40:05.045  [connection] [ssh]   payload: GET / HTTP/1.1[crlf]FoxNews.com[crlf]Host: m.batch.com[crlf][crlf]X / HTTP/1.1[crlf]bing.com[crlf]Host: [host][crlf][crlf]GET /tieme HTTP/1.1[crlf]Host: d76eob7wpy03j.cloudfront.net[crlf]Backend: crasâ€¦
+10:40:05.046  [connection] [ssh]   udpgw: port=(global) transparent_dns=on
+10:40:05.121  [journal] [ssh] payload envoye: GET / HTTP/1.1
+FoxNews.com
+Host: m.batch.com
+
+X / HTTP/1.1
+bing.com
+Host: 99.86.91.72
+
+GET /tieme HTTP/1.1
+Host: d76eob7wpy03j.cloudfront.net
+Backend: crashlyticsreports-pa.googleapis.com
+Upgrade: websocket
+Connection: Upgrade
+User-agent:
+
+
+10:40:05.121  [journal] [ssh] payload envoye avec succes (255 bytes)
+10:40:10.047  [journal] [ssh] reponse HTTP lue (2338 bytes), recherche SSH- dans le flux
+10:40:10.048  [journal] [ssh] apercu reponse HTTP: HTTP/1.1 301 Moved Permanently
+|Server: CloudFront
+|Date: Fri, 20 Nov 2026 10:40:06 GMT
+|Content-Type: text/html
+|Content-Length: 167
+|Connection: keep-alive
+|Location: https://m.batch.com/
+|X-Cache: 
+10:40:10.048  [journal] [ssh] banniere SSH trouvee: SSH-2.0-OpenSSH_9.6p1 Ubuntu-3ubuntu13.20
+10:40:10.048  [journal] [ssh] appel ssh.NewClientConn (envoi version client, echange de clÃ©s, auth)
+10:40:10.067  [journal] [ssh] envoi version client SSH: SSH-2.0-Go
+10:40:23.463  [journal] [ssh-banner] tg: https://t.me/danaelssh
+10:40:27.253  [journal] [ssh] session SSH etablie avec succes
+10:40:27.253  [journal] [ssh-banner] server version: SSH-2.0-OpenSSH_9.6p1 Ubuntu-3ubuntu13.20
+10:40:32.279  [connection] [ssh] SOCKS5 ready on 127.0.0.1:45565 (protocol SSH-payload)
+10:40:32.279  [connection] [ssh] tunnel "Orange Fast 3" RUNNING
+11:40:32.364  [connection] [app] plan de donnÃ©es demarre gen=1 tentative=5 tunnel=1795170546600422440
+11:40:32  [udp-ok] SSH Connected Successfully
+11:40:32  [udp] Using dns : 8.8.8.8, 1.1.1.1
+11:40:32  [udp] Routes: 0.0.0.0/0 (TUN 10.8.0.2/32, MTU 1300)
+11:40:32  [udp] DNS forwarding started
+11:40:32  [udp-ok] routing through SSH
+11:40:32  [ready] You are ready to go
+11:40:32.492  [connection] [app] connected (1795170546600422440)
+10:40:39.239  [journal] [ssh-message] Welcome to Ubuntu 24.04.5 LTS (GNU/Linux 6.8.0-147-generic x86_64)
+10:40:39.239  [journal] [ssh-message] * Documentation:  https://help.ubuntu.com
+10:40:39.239  [journal] [ssh-message] * Management:     https://landscape.canonical.com
+10:40:39.239  [journal] [ssh-message] * Support:        https://ubuntu.com/pro
+10:40:39.239  [journal] [ssh-message] System information as of Mon Nov 16 10:19:55 UTC 2026
+10:40:39.240  [journal] [ssh-message] System load:  0.89               Processes:             534
+10:40:39.240  [journal] [ssh-message] Usage of /:   14.1% of 57.08GB   Users logged in:       0
+10:40:39.240  [journal] [ssh-message] Memory usage: 81%                IPv4 address for ens6: 74.208.117.157
+10:44:22.763  [connection] [ssh] SOCKS5 -> 204.152.219.23:8985 refuse (ssh: rejected: connect failed (Connection refused)) apres 2.396s
+10:44:22.766  [connection] [ssh] SOCKS5 -> 204.152.219.23:8985 refuse (ssh: rejected: connect failed (Connection refused)) apres 2.447s
+10:44:24.432  [connection] [ssh] SOCKS5 -> 204.152.219.23:8985 refuse (ssh: rejected: connect failed (Connectio
