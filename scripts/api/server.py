@@ -391,8 +391,6 @@ class APIHandler(BaseHTTPRequestHandler):
                     label = "Orange Fast 4 D"
                 elif mode == "orange_fast5":
                     label = "Orange Fast 5 S"
-                elif mode == "orange_vip":
-                    label = "Orange VIP"
                 elif mode == "mtn_unlimited":
                     label = "MTN Illimité"
                 else:

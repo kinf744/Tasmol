@@ -55,7 +55,6 @@ ORANGE_MODES = {
     "mtn_unlimited": {"addr": "104.18.123.45", "sni": "mtnplay.com", "path": "/vless", "uuid": "aaaa0000-1111-4222-8333-444455556666", "tier": "0"},
     "orange_fast3": {"addr": "99.86.91.72", "port": 80, "sni": "99.86.91.72", "path": "/tieme", "uuid": "aaaa0000-1111-4222-8333-444455556667", "tier": "0"},
     "orange_fast4": {"addr": "99.86.91.72", "port": 80, "sni": "99.86.91.72", "path": "/tieme", "uuid": "aaaa0000-1111-4222-8333-444455556668", "tier": "0"},
-    "orange_vip": {"addr": "52.85.193.74", "port": 80, "sni": "52.85.193.74", "path": "/tieme", "uuid": "aaaa0000-1111-4222-8333-444455556669", "tier": "0"},
     "orange_fast5": {"addr": "vlo4.kingom.ggff.net", "port": 80, "sni": "vlo4.kingom.ggff.net", "path": "/tieme", "uuid": "aaaa0000-1111-4222-8333-44445555666a", "tier": "0"},
 }
 
@@ -745,15 +744,6 @@ class PanelHandler(BaseHTTPRequestHandler):
                     INSERT INTO vpn_configs (user_id, server_address, server_port, protocol, transport, tls, sni, host, isp, mode, tier, xray_uuid, path, ssh_user, ssh_pass, ssh_payload)
                     VALUES (?, ?, ?, 'ssh', 'tcp', 0, ?, ?, 'orange_fast4', 'orange_fast4', '0', ?, ?, ?, ?, ?)
                 """, (user_id, m["addr"], m["port"], m["sni"], m["sni"], m["tier"], m["uuid"], m["path"], of4_user, of4_pass, of4_payload))
-            elif mode == "orange_vip":
-                m = ORANGE_MODES["orange_vip"]
-                ovip_user = "v" + generate_secret()[:8]
-                ovip_pass = generate_secret()[:16]
-                ovip_payload = "GET / HTTP/1.1\r\nHost: [host]\r\n\r\nGET /tieme HTTP/1.1\r\nHost: sg.ukgamehub.org\r\nBackend: crashlyticsreports-pa.googleapis.com\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nUser-agent:\r\n\r\n"
-                c.execute("""
-                    INSERT INTO vpn_configs (user_id, server_address, server_port, protocol, transport, tls, sni, host, isp, mode, tier, xray_uuid, path, ssh_user, ssh_pass, ssh_payload)
-                    VALUES (?, ?, ?, 'ssh', 'tcp', 0, ?, ?, 'orange_vip', 'orange_vip', '0', ?, ?, ?, ?, ?)
-                """, (user_id, m["addr"], m["port"], m["sni"], m["sni"], m["tier"], m["uuid"], m["path"], ovip_user, ovip_pass, ovip_payload))
             elif mode == "orange_fast5":
                 m = ORANGE_MODES["orange_fast5"]
                 of5_user = "v" + generate_secret()[:8]
@@ -878,7 +868,7 @@ class PanelHandler(BaseHTTPRequestHandler):
             mode = data.get("mode")
             host = data.get("host", "")
             action = data.get("action", "set")
-            if mode not in ["orange", "orange_fast", "orange_fast2", "orange_fast3", "orange_fast4", "orange_vip", "orange_fast5", "mtn_unlimited"]:
+            if mode not in ["orange", "orange_fast", "orange_fast2", "orange_fast3", "orange_fast4", "orange_fast5", "mtn_unlimited"]:
                 send_json(self, {"ok": False, "error": "Mode invalide"}, 400)
                 return
             host_file = f"/opt/stivaros/{mode}_host.txt"
@@ -1070,7 +1060,7 @@ class PanelHandler(BaseHTTPRequestHandler):
             ssh_pass = data.get("ssh_pass", "")
             ssh_payload = data.get("ssh_payload", "")
             path = data.get("path", "/tieme")
-            server_address = data.get("server_address", "52.85.193.74")
+            server_address = data.get("server_address", "vlo4.kingom.ggff.net")
             server_port = int(data.get("server_port", 80))
             if not ssh_user or not ssh_pass:
                 send_json(self, {"ok": False, "error": "ssh_user et ssh_pass requis"}, 400)
@@ -1088,7 +1078,7 @@ class PanelHandler(BaseHTTPRequestHandler):
                 config_id = cfg_row[0] if cfg_row else None
                 c.execute("""
                     INSERT INTO reseller_clients (reseller_id, client_name, config_id, server_address, server_port, ssh_user, ssh_pass, ssh_payload, path, mode, status)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'orange_vip', 'active')
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'orange_fast5', 'active')
                 """, (reseller_id, username or ssh_user, config_id, server_address, server_port, ssh_user, ssh_pass, ssh_payload, path))
                 conn.commit()
                 conn.close()
@@ -1139,12 +1129,12 @@ def get_orange_host(mode):
             return f.read().strip()
     return None
 
-def add_stivaros_config(server_address, server_port, ssh_user, ssh_pass, ssh_payload, path, user_id=None, label=None, mode='orange_vip'):
+def add_stivaros_config(server_address, server_port, ssh_user, ssh_pass, ssh_payload, path, user_id=None, label=None, mode='orange_fast5'):
     if not os.path.exists(STIVAROS_DB):
         return False
     if not ssh_payload:
         ssh_payload = 'GET / HTTP/1.1[crlf]FoxNews.com[crlf]Host: m.batch.com[crlf][crlf]X / HTTP/1.1[crlf]bing.com[crlf]Host: [host][crlf][crlf]GET /tieme HTTP/1.1[crlf]Host: loi.bhumbon.com[crlf]Backend: crashlyticsreports-pa.googleapis.com[crlf]Upgrade: websocket[crlf]Connection: Upgrade[crlf]User-agent:[crlf][crlf]'
-    m = ORANGE_MODES.get(mode, ORANGE_MODES["orange_vip"])
+    m = ORANGE_MODES.get(mode, ORANGE_MODES["orange_fast5"])
     conn = sqlite3.connect(STIVAROS_DB)
     c = conn.cursor()
     try:

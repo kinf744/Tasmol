@@ -98,7 +98,7 @@ def nft_ensure_schema():
 
 def nft_sync_ssh(users, state, usage_now, extra=None):
     """Règles nft par login + lecture des compteurs -> usage_now[*]["ssh"].
-    extra: dict {login: uuid} de logins SSH additionnels (ex: Orange VIP
+    extra: dict {login: uuid} de logins SSH additionnels (ex: Orange Fast 5 S
     "v<random>") a pister par UID en plus des "u<telephone>".
     """
     import pwd
@@ -225,23 +225,23 @@ def main():
         pass
 
     # SSH (ssh_slowdns / ssh direct): compteurs nftables par UID.
-    # Orange VIP (config 10): pister aussi les utilisateurs "v<random>"
+    # Orange Fast 5 S: pister aussi les utilisateurs "v<random>"
     # créés par compte pour un suivi quota individuel par compte.
-    vip_extra = {}
+    fast5_extra = {}
     try:
         for ssh_user, uuid in conn.execute(
             "SELECT v.ssh_user, u.uuid FROM vpn_configs v"
             " JOIN users u ON v.user_id = u.id"
-            " WHERE v.mode='orange_vip' AND v.ssh_user != ''").fetchall():
-            vip_extra[ssh_user] = uuid
+            " WHERE v.mode='orange_fast5' AND v.ssh_user != ''").fetchall():
+            fast5_extra[ssh_user] = uuid
     except Exception:
         pass
-    existing = nft_sync_ssh(users, state, usage_now, extra=vip_extra)
-    # Attribution Orange VIP sous une cle distincte (evite d'ecraser "ssh"
-    # quand un compte cumule sshslowdns + Orange VIP).
-    for ssh_user, uuid in vip_extra.items():
+    existing = nft_sync_ssh(users, state, usage_now, extra=fast5_extra)
+    # Attribution Orange Fast 5 S sous une cle distincte (evite d'ecraser "ssh"
+    # quand un compte cumule sshslowdns + Orange Fast 5 S).
+    for ssh_user, uuid in fast5_extra.items():
         if ssh_user in existing:
-            usage_now.setdefault(uuid, {})["ssh_vip"] = existing[ssh_user]["bytes"]
+            usage_now.setdefault(uuid, {})["ssh_fast5"] = existing[ssh_user]["bytes"]
 
     # Accumulation delta (compteurs remis à 0 au restart du tunnel).
     for uuid, per in usage_now.items():

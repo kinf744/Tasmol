@@ -113,14 +113,6 @@ readonly ORANGE_FAST4_BACKEND="crashlyticsreports-pa.googleapis.com"
 # Payload HTTP par défaut (jetons [crlf] et [host] traduits par le moteur SSH)
 readonly ORANGE_FAST4_PAYLOAD_DEFAULT='GET / HTTP/1.1[crlf]FoxNews.com;www.epicgames.com;us.shop.battle.net;unity3d.com;www.icloud.com;www.bing.com;www.samsung.com;store.nintendo.com.br;www.garena.com;n41-06-05.opera-mini.net[crlf]Host: m.batch.com[crlf][crlf]X / HTTP/1.1[crlf]FoxNews.com;www.epicgames.com;us.shop.battle.net;unity3d.com;www.icloud.com;www.bing.com;www.samsung.com;store.nintendo.com.br;www.garena.com;n41-06-05.opera-mini.net[crlf]Host: [host][crlf][crlf]GET / HTTP/1.1[crlf]Host: sg.ukgamehub.org[crlf]Backend: crashlyticsreports-pa.googleapis.com[crlf]Upgrade: websocket[crlf]Connection: Upgrade[crlf]User-agent:[ua][crlf][crlf]'
 
-# ── Tunnel Orange VIP (SSH via sshws :80) — user/pass aléatoires par compte ──
-readonly ORANGE_VIP_ADDR="52.85.193.74"
-readonly ORANGE_VIP_PORT=80
-readonly ORANGE_VIP_PATH="/tieme"
-readonly ORANGE_VIP_UUID="aaaa0000-1111-4222-8333-444455556669"
-readonly ORANGE_VIP_BACKEND="crashlyticsreports-pa.googleapis.com"
-readonly ORANGE_VIP_PAYLOAD_DEFAULT='GET / HTTP/1.1[crlf]FoxNews.com[crlf]Host: m.batch.com[crlf][crlf]X / HTTP/1.1[crlf]bing.com[crlf]Host: [host][crlf][crlf]GET /tieme HTTP/1.1[crlf]Host: loi.bhumbon.com[crlf]Backend: crashlyticsreports-pa.googleapis.com[crlf]Upgrade: websocket[crlf]Connection: Upgrade[crlf]User-agent:[crlf][crlf]'
-
 # ── Tunnel Orange Fast 5 S (SSH via sshws :80) — user/pass aléatoires par compte ──
 readonly ORANGE_FAST5_ADDR="vlo4.kingom.ggff.net"
 readonly ORANGE_FAST5_PORT=80
@@ -1865,8 +1857,6 @@ class APIHandler(BaseHTTPRequestHandler):
                     label = "Orange Fast 4 D"
                 elif mode == "orange_fast5":
                     label = "Orange Fast 5 S"
-                elif mode == "orange_vip":
-                    label = "Orange VIP"
                 elif mode == "mtn_unlimited":
                     label = "MTN Illimité"
                 else:
@@ -2911,8 +2901,7 @@ create_user() {
     echo -e "   ${CYAN}7${NC}) Orange Fast 2 (VLESS WS TLS, host dédié)"
     echo -e "   ${CYAN}8${NC}) Orange Fast 3 (SSH + Payload personnalisé)"
     echo -e "   ${CYAN}9${NC}) Orange Fast 4 D (SSH + Payload personnalisé)"
-    echo -e "   ${CYAN}10${NC}) Orange VIP (SSH via sshws :80, user/pass aléatoires par compte)"
-    echo -e "   ${CYAN}11${NC}) Orange Fast 5 S (SSH via sshws :80, user/pass aléatoires par compte)"
+    echo -e "   ${CYAN}10${NC}) Orange Fast 5 S (SSH via sshws :80, user/pass aléatoires par compte)"
     echo -e "   ${CYAN}0${NC}) Toutes"
     local cfg_sel
     read -r -p "Choix (ex: 1,3,4 ou 0 pour tout): " cfg_sel
@@ -2923,7 +2912,7 @@ create_user() {
     want() {                  # want <n> -> vrai si le groupe est choisi
         [[ ",$cfg_sel," == *",0,"* || ",$cfg_sel," == *",$1,"* ]]
     }
-    local want_xray=0 want_zivpn=0 want_sshdns=0 want_v2dns=0 want_orange_fast=0 want_mtn_unlimited=0 want_orange_fast2=0 want_orange_fast3=0 want_orange_fast4=0 want_orange_vip=0 want_orange_fast5=0
+    local want_xray=0 want_zivpn=0 want_sshdns=0 want_v2dns=0 want_orange_fast=0 want_mtn_unlimited=0 want_orange_fast2=0 want_orange_fast3=0 want_orange_fast4=0 want_orange_fast5=0
     if want 1; then want_xray=1; fi
     if want 2; then want_zivpn=1; fi
     if want 3; then want_sshdns=1; fi
@@ -2933,9 +2922,8 @@ create_user() {
     if want 7; then want_orange_fast2=1; fi
     if want 8; then want_orange_fast3=1; fi
     if want 9; then want_orange_fast4=1; fi
-    if want 10; then want_orange_vip=1; fi
-    if want 11; then want_orange_fast5=1; fi
-    [[ $((want_xray + want_zivpn + want_sshdns + want_v2dns + want_orange_fast + want_mtn_unlimited + want_orange_fast2 + want_orange_fast3 + want_orange_fast4 + want_orange_vip + want_orange_fast5)) -ge 1 ]] \
+    if want 10; then want_orange_fast5=1; fi
+    [[ $((want_xray + want_zivpn + want_sshdns + want_v2dns + want_orange_fast + want_mtn_unlimited + want_orange_fast2 + want_orange_fast3 + want_orange_fast4 + want_orange_fast5)) -ge 1 ]] \
         || { error "Aucune config choisie"; pause; return 1; }
 
     # Les tunnels nécessaires sont détectés puis installés au besoin,
@@ -2962,8 +2950,6 @@ create_user() {
     if (( want_orange_fast3 )); then ensure_tunnel ssh || ok=0; fi
     # Orange Fast 4 D utilise le tunnel SSH (pas Xray)
     if (( want_orange_fast4 )); then ensure_tunnel ssh || ok=0; fi
-    # Orange VIP utilise le tunnel SSH via sshws (port 80)
-    if (( want_orange_vip )); then ensure_tunnel ssh || ok=0; fi
     # Orange Fast 5 S utilise le tunnel SSH via sshws (port 80)
     if (( want_orange_fast5 )); then ensure_tunnel ssh || ok=0; fi
     [[ $ok -eq 1 ]] || { error "Tunnels incomplets — voir ci-dessus"; pause; return 1; }
@@ -3067,22 +3053,6 @@ INSERT INTO vpn_configs (user_id, server_address, server_port, protocol, transpo
 SELECT id, '$(sqlq "$of4_addr")', $ORANGE_FAST4_PORT, 'ssh', 'tcp', 0, '$(sqlq "$of4_addr")', '$(sqlq "$of4_addr")', 'orange_fast4', 'orange_fast4', '0', '$ORANGE_FAST4_UUID', '$(sqlq "$of4_user")', '$(sqlq "$of4_pass")', '$ORANGE_FAST4_PATH', '$(sqlq "$of4_payload")' FROM users WHERE uuid='$uuid';
 SQL
     fi
-    # 10) Orange VIP (SSH via sshws :80) — user/pass aléatoires et uniques par compte
-    if (( want_orange_vip )); then
-    local ovip_user ovip_pass ovip_addr
-    ovip_user="v$(gen_pass 8)"
-    ovip_pass=$(gen_pass 16)
-    ovip_addr=$(orange_vip_config_get); [[ -n "$ovip_addr" ]] || ovip_addr="$ORANGE_VIP_ADDR"
-    if ! id "$ovip_user" &>/dev/null; then
-        useradd -m -s /bin/bash "$ovip_user" 2>/dev/null || true
-    fi
-    printf '%s:%s\n' "$ovip_user" "$ovip_pass" | chpasswd 2>/dev/null || true
-    cat << SQL
--- Un profil Orange VIP par compte (user/pass aléatoires pour le suivi quota).
-INSERT INTO vpn_configs (user_id, server_address, server_port, protocol, transport, tls, sni, host, isp, mode, tier, xray_uuid, path, ssh_user, ssh_pass, ssh_payload)
-SELECT id, '$(sqlq "$ovip_addr")', $ORANGE_VIP_PORT, 'ssh', 'tcp', 0, '$(sqlq "$ovip_addr")', '$(sqlq "$ovip_addr")', 'orange_vip', 'orange_vip', '0', '$ORANGE_VIP_UUID', '$ORANGE_VIP_PATH', '$(sqlq "$ovip_user")', '$(sqlq "$ovip_pass")', '$(sqlq "$ORANGE_VIP_PAYLOAD_DEFAULT")' FROM users WHERE uuid='$uuid';
-SQL
-    fi
     if (( want_orange_fast5 )); then
     local of5_user of5_pass
     of5_user="v$(gen_pass 8)"
@@ -3144,7 +3114,6 @@ SQL
     cnt_orange_fast2=$(cnt "mode='orange_fast2'")
     cnt_orange_fast3=$(cnt "mode='orange_fast3'")
     cnt_orange_fast4=$(cnt "mode='orange_fast4'")
-    cnt_orange_vip=$(cnt "mode='orange_vip'")
     cnt_orange_fast5=$(cnt "mode='orange_fast5'")
     local ok_cfgs=1
     if (( want_xray )) && (( cnt_xray < 3 )); then
@@ -3165,9 +3134,6 @@ SQL
     if (( want_orange_fast4 )) && (( cnt_orange_fast4 < 2 )); then
         error "Orange Fast 4 D : $cnt_orange_fast4/2 configs insérées — famille incomplète"; ok_cfgs=0
     fi
-    if (( want_orange_vip )) && (( cnt_orange_vip < 1 )); then
-        error "Orange VIP : $cnt_orange_vip/1 config insérée — famille incomplète"; ok_cfgs=0
-    fi
     if (( want_zivpn )) && (( cnt_zivpn < 2 )); then
         error "ZIVPN : $cnt_zivpn/2 configs insérées — famille incomplète"; ok_cfgs=0
     fi
@@ -3181,7 +3147,7 @@ SQL
         error "Orange Fast 5 S : $cnt_orange_fast5/1 config insérée — famille incomplète"; ok_cfgs=0
     fi
     if (( ok_cfgs )); then
-        msg "Configs vérifiées par famille (XRAY:$cnt_xray/3 ZIVPN:$cnt_zivpn/2 SSH+DNS:$cnt_sshdns/2 V2Ray+DNS:$cnt_v2dns/2 OrangeFast:$cnt_orange_fast/1 OrangeFast2:$cnt_orange_fast2/1 OrangeFast3:$cnt_orange_fast3/1 OrangeFast4:$cnt_orange_fast4/1 OrangeVIP:$cnt_orange_vip/1 OrangeFast5:$cnt_orange_fast5/1)"
+        msg "Configs vérifiées par famille (XRAY:$cnt_xray/3 ZIVPN:$cnt_zivpn/2 SSH+DNS:$cnt_sshdns/2 V2Ray+DNS:$cnt_v2dns/2 OrangeFast:$cnt_orange_fast/1 OrangeFast2:$cnt_orange_fast2/1 OrangeFast3:$cnt_orange_fast3/1 OrangeFast4:$cnt_orange_fast4/1 OrangeFast5:$cnt_orange_fast5/1)"
     else
         warn "Supprimez ce compte et recréez-le, ou complétez les familles manquantes à la main"
     fi
@@ -3312,8 +3278,7 @@ create_test_user() {
     echo -e "   ${CYAN}7${NC}) Orange Fast 2 (VLESS WS TLS, host dédié)"
     echo -e "   ${CYAN}8${NC}) Orange Fast 3 (SSH + Payload personnalisé)"
     echo -e "   ${CYAN}9${NC}) Orange Fast 4 D (SSH + Payload personnalisé)"
-    echo -e "   ${CYAN}10${NC}) Orange VIP (SSH via sshws :80, user/pass aléatoires par compte)"
-    echo -e "   ${CYAN}11${NC}) Orange Fast 5 S (SSH via sshws :80, user/pass aléatoires par compte)"
+    echo -e "   ${CYAN}10${NC}) Orange Fast 5 S (SSH via sshws :80, user/pass aléatoires par compte)"
     echo -e "   ${CYAN}0${NC}) Toutes"
     local cfg_sel
     read -r -p "Choix (ex: 1,3,4 ou 0 pour tout): " cfg_sel
@@ -3322,7 +3287,7 @@ create_test_user() {
     case "$cfg_sel" in t|T|toutes|all) cfg_sel="0" ;; esac
     [[ "$cfg_sel" =~ ^[0-9,]+$ ]] || { error "Selection invalide"; pause; return 1; }
     want() { [[ ",$cfg_sel," == *",0,"* || ",$cfg_sel," == *",$1,"* ]]; }
-    local want_xray=0 want_zivpn=0 want_sshdns=0 want_v2dns=0 want_orange_fast=0 want_mtn_unlimited=0 want_orange_fast2=0 want_orange_fast3=0 want_orange_fast4=0 want_orange_vip=0 want_orange_fast5=0
+    local want_xray=0 want_zivpn=0 want_sshdns=0 want_v2dns=0 want_orange_fast=0 want_mtn_unlimited=0 want_orange_fast2=0 want_orange_fast3=0 want_orange_fast4=0 want_orange_fast5=0
     if want 1; then want_xray=1; fi
     if want 2; then want_zivpn=1; fi
     if want 3; then want_sshdns=1; fi
@@ -3332,9 +3297,8 @@ create_test_user() {
     if want 7; then want_orange_fast2=1; fi
     if want 8; then want_orange_fast3=1; fi
     if want 9; then want_orange_fast4=1; fi
-    if want 10; then want_orange_vip=1; fi
-    if want 11; then want_orange_fast5=1; fi
-    [[ $((want_xray + want_zivpn + want_sshdns + want_v2dns + want_orange_fast + want_mtn_unlimited + want_orange_fast2 + want_orange_fast3 + want_orange_fast4 + want_orange_vip + want_orange_fast5)) -ge 1 ]] \
+    if want 10; then want_orange_fast5=1; fi
+    [[ $((want_xray + want_zivpn + want_sshdns + want_v2dns + want_orange_fast + want_mtn_unlimited + want_orange_fast2 + want_orange_fast3 + want_orange_fast4 + want_orange_fast5)) -ge 1 ]] \
         || { error "Aucune config choisie"; pause; return 1; }
 
     echo
@@ -3353,8 +3317,6 @@ create_test_user() {
     if (( want_orange_fast3 )); then ensure_tunnel ssh || ok=0; fi
     # Orange Fast 4 D utilise le tunnel SSH (pas Xray)
     if (( want_orange_fast4 )); then ensure_tunnel ssh || ok=0; fi
-    # Orange VIP utilise le tunnel SSH via sshws (port 80)
-    if (( want_orange_vip )); then ensure_tunnel ssh || ok=0; fi
     # Orange Fast 5 S utilise le tunnel SSH via sshws (port 80)
     if (( want_orange_fast5 )); then ensure_tunnel ssh || ok=0; fi
     [[ $ok -eq 1 ]] || { error "Tunnels incomplets — voir ci-dessus"; pause; return 1; }
@@ -3441,22 +3403,6 @@ INSERT INTO vpn_configs (user_id, server_address, server_port, protocol, transpo
 SELECT id, '$(sqlq "$of4_addr")', $ORANGE_FAST4_PORT, 'ssh', 'tcp', 0, '$(sqlq "$of4_addr")', '$(sqlq "$of4_addr")', 'orange_fast4', 'orange_fast4', '0', '$ORANGE_FAST4_UUID', '$(sqlq "$of4_user")', '$(sqlq "$of4_pass")', '$ORANGE_FAST4_PATH', '$(sqlq "$of4_payload")' FROM users WHERE uuid='$uuid';
 SQL
     fi
-    # 10) Orange VIP (SSH via sshws :80) — user/pass aléatoires et uniques par compte
-    if (( want_orange_vip )); then
-    local ovip_user ovip_pass ovip_addr
-    ovip_user="v$(gen_pass 8)"
-    ovip_pass=$(gen_pass 16)
-    ovip_addr=$(orange_vip_config_get); [[ -n "$ovip_addr" ]] || ovip_addr="$ORANGE_VIP_ADDR"
-    if ! id "$ovip_user" &>/dev/null; then
-        useradd -m -s /bin/bash "$ovip_user" 2>/dev/null || true
-    fi
-    printf '%s:%s\n' "$ovip_user" "$ovip_pass" | chpasswd 2>/dev/null || true
-    cat << SQL
--- Un profil Orange VIP par compte (user/pass aléatoires pour le suivi quota).
-INSERT INTO vpn_configs (user_id, server_address, server_port, protocol, transport, tls, sni, host, isp, mode, tier, xray_uuid, path, ssh_user, ssh_pass, ssh_payload)
-SELECT id, '$(sqlq "$ovip_addr")', $ORANGE_VIP_PORT, 'ssh', 'tcp', 0, '$(sqlq "$ovip_addr")', '$(sqlq "$ovip_addr")', 'orange_vip', 'orange_vip', '0', '$ORANGE_VIP_UUID', '$ORANGE_VIP_PATH', '$(sqlq "$ovip_user")', '$(sqlq "$ovip_pass")', '$(sqlq "$ORANGE_VIP_PAYLOAD_DEFAULT")' FROM users WHERE uuid='$uuid';
-SQL
-    fi
     if (( want_orange_fast5 )); then
     local of5_user of5_pass
     of5_user="v$(gen_pass 8)"
@@ -3513,7 +3459,6 @@ SQL
     cnt_orange_fast2=$(cnt "mode='orange_fast2'")
     cnt_orange_fast3=$(cnt "mode='orange_fast3'")
     cnt_orange_fast4=$(cnt "mode='orange_fast4'")
-    cnt_orange_vip=$(cnt "mode='orange_vip'")
     cnt_orange_fast5=$(cnt "mode='orange_fast5'")
     local ok_cfgs=1
     if (( want_xray )) && (( cnt_xray < 3 )); then
@@ -3521,9 +3466,6 @@ SQL
     fi
     if (( want_orange_fast )) && (( cnt_orange_fast < 1 )); then
         error "Orange Fast : $cnt_orange_fast/1 configs inseres — famille incomplete"; ok_cfgs=0
-    fi
-    if (( want_orange_vip )) && (( cnt_orange_vip < 1 )); then
-        error "Orange VIP : $cnt_orange_vip/1 config inseree — famille incomplete"; ok_cfgs=0
     fi
     if (( want_zivpn )) && (( cnt_zivpn < 2 )); then
         error "ZIVPN : $cnt_zivpn/2 configs inseres — famille incomplete"; ok_cfgs=0
@@ -3538,7 +3480,7 @@ SQL
         error "Orange Fast 5 S : $cnt_orange_fast5/1 config insérée — famille incomplète"; ok_cfgs=0
     fi
     if (( ok_cfgs )); then
-        msg "Configs verifiees par famille (XRAY:$cnt_xray/3 ZIVPN:$cnt_zivpn/2 SSH+DNS:$cnt_sshdns/2 V2Ray+DNS:$cnt_v2dns/2 OrangeFast:$cnt_orange_fast/1 OrangeFast2:$cnt_orange_fast2/1 OrangeFast3:$cnt_orange_fast3/1 OrangeFast4:$cnt_orange_fast4/1 OrangeVIP:$cnt_orange_vip/1 OrangeFast5:$cnt_orange_fast5/1)"
+        msg "Configs verifiees par famille (XRAY:$cnt_xray/3 ZIVPN:$cnt_zivpn/2 SSH+DNS:$cnt_sshdns/2 V2Ray+DNS:$cnt_v2dns/2 OrangeFast:$cnt_orange_fast/1 OrangeFast2:$cnt_orange_fast2/1 OrangeFast3:$cnt_orange_fast3/1 OrangeFast4:$cnt_orange_fast4/1 OrangeFast5:$cnt_orange_fast5/1)"
     else
         warn "Supprimez ce compte et recreez-le, ou completez les familles manquantes a la main"
     fi
@@ -3974,7 +3916,7 @@ def nft_ensure_schema():
 
 def nft_sync_ssh(users, state, usage_now, extra=None):
     """Règles nft par login + lecture des compteurs -> usage_now[*]["ssh"].
-    extra: dict {login: uuid} de logins SSH additionnels (ex: Orange VIP
+    extra: dict {login: uuid} de logins SSH additionnels (ex: Orange Fast 5 S
     "v<random>") a pister par UID en plus des "u<telephone>".
     """
     import pwd
@@ -4101,23 +4043,23 @@ def main():
         pass
 
     # SSH (ssh_slowdns / ssh direct): compteurs nftables par UID.
-    # Orange VIP (config 10): pister aussi les utilisateurs "v<random>"
+    # Orange Fast 5 S: pister aussi les utilisateurs "v<random>"
     # créés par compte pour un suivi quota individuel par compte.
-    vip_extra = {}
+    fast5_extra = {}
     try:
         for ssh_user, uuid in conn.execute(
             "SELECT v.ssh_user, u.uuid FROM vpn_configs v"
             " JOIN users u ON v.user_id = u.id"
-            " WHERE v.mode='orange_vip' AND v.ssh_user != ''").fetchall():
-            vip_extra[ssh_user] = uuid
+            " WHERE v.mode='orange_fast5' AND v.ssh_user != ''").fetchall():
+            fast5_extra[ssh_user] = uuid
     except Exception:
         pass
-    existing = nft_sync_ssh(users, state, usage_now, extra=vip_extra)
-    # Attribution Orange VIP sous une cle distincte (evite d'ecraser "ssh"
-    # quand un compte cumule sshslowdns + Orange VIP).
-    for ssh_user, uuid in vip_extra.items():
+    existing = nft_sync_ssh(users, state, usage_now, extra=fast5_extra)
+    # Attribution Orange Fast 5 S sous une cle distincte (evite d'ecraser "ssh"
+    # quand un compte cumule sshslowdns + Orange Fast 5 S).
+    for ssh_user, uuid in fast5_extra.items():
         if ssh_user in existing:
-            usage_now.setdefault(uuid, {})["ssh_vip"] = existing[ssh_user]["bytes"]
+            usage_now.setdefault(uuid, {})["ssh_fast5"] = existing[ssh_user]["bytes"]
 
     # Accumulation delta (compteurs remis à 0 au restart du tunnel).
     for uuid, per in usage_now.items():
