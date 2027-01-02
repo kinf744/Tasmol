@@ -1,402 +1,361 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Revendeur - Panel Web 3XUI</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
-    <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
-        body { font-family: 'Inter', sans-serif; }
-        .sidebar-item:hover { background: rgba(243, 158, 11, 0.1); }
-        .sidebar-item.active { background: rgba(243, 158, 11, 0.2); color: #d97706; border-left: 3px solid #d97706; }
-        .glass-card { background: rgba(255, 255, 255, 0.9); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.3); }
-        .badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 9999px; font-size: 12px; font-weight: 600; }
-        .badge-green { background: #dcfce7; color: #15803d; }
-        .badge-yellow { background: #fef3c7; color: #a16207; }
-        .badge-slate { background: #f1f5f9; color: #475569; }
-        .mobile-menu-open { transform: translateX(0); }
-        .mobile-menu-closed { transform: translateX(-100%); }
-        .overlay-bg { background: rgba(0, 0, 0, 0.5); }
-    </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Espace revendeur — Borum VPN / Stivaros</title>
+<style>
+:root{--bg:#f1f5f9;--panel:#fff;--text:#0f172a;--muted:#64748b;--border:#e2e8f0;--dark:#0f172a;--primary:#2563eb;--primary2:#0ea5e9;--success:#16a34a;--danger:#dc2626;--warn:#d97706;--purple:#7c3aed;--radius:14px}
+*{box-sizing:border-box}html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Ubuntu,sans-serif;font-size:14px}
+button,input,select,textarea{font:inherit}
+.app{display:flex;min-height:100vh}
+.sidebar{width:240px;background:linear-gradient(180deg,var(--dark),#0b172c);color:#dbe6f7;display:flex;flex-direction:column;position:fixed;inset:0 auto 0 0;z-index:40;transition:transform .2s ease}
+.brand{display:flex;align-items:center;gap:11px;padding:18px 18px 15px;border-bottom:1px solid #ffffff12}
+.brand .logo{width:38px;height:38px;border-radius:11px;background:linear-gradient(135deg,#38bdf8,#6366f1);color:#07101f;display:grid;place-items:center;font-weight:800}
+.brand strong{display:block;font-size:15px}.brand span{font-size:11px;color:#8fa3c4}
+.nav{padding:12px 10px;overflow-y:auto;flex:1}
+.nav-label{font-size:10px;text-transform:uppercase;letter-spacing:.12em;color:#7d91b3;padding:12px 10px 6px}
+.nav-btn{width:100%;display:flex;align-items:center;gap:10px;border:0;background:transparent;color:#c8d5ea;padding:10px 11px;border-radius:10px;cursor:pointer;text-align:left;margin:2px 0;font-size:13.5px}
+.nav-btn:hover{background:#ffffff10;color:#fff}.nav-btn.active{background:linear-gradient(90deg,#2563eb55,#0ea5e922);color:#fff;box-shadow:inset 3px 0 0 #38bdf8}
+.sidebar-foot{padding:13px 16px;border-top:1px solid #ffffff12;font-size:11px;color:#8094b5}
+.main{flex:1;margin-left:240px;min-width:0;display:flex;flex-direction:column}
+.topbar{height:62px;background:#ffffffee;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px;padding:0 22px;position:sticky;top:0;z-index:30}
+.topbar h1{font-size:17px;margin:0;flex:1}
+.hamburger{display:none;border:1px solid var(--border);background:#fff;border-radius:9px;padding:7px 10px;cursor:pointer}
+.user-chip{display:flex;align-items:center;gap:9px;font-size:13px}
+.avatar{width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,#2563eb,#0ea5e9);color:#fff;display:grid;place-items:center;font-weight:700;font-size:12px}
+.content{padding:22px;max-width:1400px;width:100%;margin:0 auto}
+.view{display:none}.view.active{display:block}.stack{display:flex;flex-direction:column;gap:18px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);box-shadow:0 1px 2px #0f172a0a}
+.card-pad{padding:16px}
+.stat{padding:16px;display:flex;flex-direction:column;gap:5px}.stat .label{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}.stat .value{font-size:26px;font-weight:800;line-height:1.1}.stat .sub{font-size:12px;color:var(--muted)}
+.stat.blue{border-top:3px solid var(--primary)}.stat.green{border-top:3px solid var(--success)}.stat.orange{border-top:3px solid var(--warn)}.stat.purple{border-top:3px solid var(--purple)}
+.section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.section-head h2{margin:0;font-size:16px}.section-head p{margin:4px 0 0;color:var(--muted);font-size:12.5px}
+.toolbar{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.btn{border:1px solid var(--border);background:#fff;color:var(--text);border-radius:10px;padding:8px 13px;cursor:pointer;font-weight:600;font-size:13px;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{background:#f8fafc}.btn:disabled{opacity:.55;cursor:wait}
+.btn.primary{background:linear-gradient(135deg,var(--primary),var(--primary2));border-color:transparent;color:#fff}
+.btn.danger{background:#dc2626;border-color:#dc2626;color:#fff}.btn.warn{background:#d97706;border-color:#d97706;color:#fff}
+.btn.sm{padding:5px 9px;font-size:12px;border-radius:8px}
+.input,select,textarea{width:100%;border:1px solid var(--border);border-radius:10px;padding:9px 11px;background:#fff;color:var(--text);outline:none}
+.input:focus,select:focus,textarea:focus{border-color:#60a5fa;box-shadow:0 0 0 3px #3b82f622}
+.input.sm,select.sm{padding:7px 9px;font-size:12.5px}
+textarea{resize:vertical;min-height:80px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
+.search{max-width:280px}
+.table-wrap{overflow-x:auto;border-radius:var(--radius)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;padding:11px 12px;background:#f8fafc;color:#475569;font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;border-bottom:1px solid var(--border);white-space:nowrap}
+td{padding:11px 12px;border-bottom:1px solid #eef2f7;vertical-align:middle}tr:last-child td{border-bottom:0}tbody tr:hover{background:#f8fafc}
+.badge{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:700;white-space:nowrap}
+.badge.active{background:#dcfce7;color:#166534}.badge.expired{background:#fef3c7;color:#92400e}.badge.blocked{background:#fee2e2;color:#991b1b}.badge.blue{background:#dbeafe;color:#1e40af}.badge.gray{background:#e2e8f0;color:#334155}.badge.orphan{background:#e2e8f0;color:#334155}
+.progress{height:7px;background:#e2e8f0;border-radius:99px;overflow:hidden;min-width:80px}.progress>span{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#0ea5e9,#2563eb)}.progress.warn>span{background:linear-gradient(90deg,#f59e0b,#d97706)}.progress.danger>span{background:linear-gradient(90deg,#ef4444,#dc2626)}
+.muted{color:var(--muted)}.small{font-size:12px}.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;word-break:break-all}
+.field{margin-bottom:13px}.field label{display:block;font-size:12.5px;font-weight:600;color:#334155;margin-bottom:5px}
+.field .hint,.hint{font-size:11.5px;color:var(--muted);margin-top:4px;line-height:1.4}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+.check-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;max-height:300px;overflow:auto;padding:2px}
+.check{display:flex;gap:9px;align-items:flex-start;border:1px solid var(--border);border-radius:10px;padding:9px 10px;cursor:pointer;background:#fff}
+.check:hover{border-color:#93c5fd;background:#f8fbff}.check input{margin-top:2px;width:auto}.check strong{font-size:12.5px;display:block}.check small{color:var(--muted);font-size:11px;display:block;margin-top:2px}
+.modal-backdrop{position:fixed;inset:0;background:#0f172ab8;z-index:100;display:flex;align-items:center;justify-content:center;padding:18px;overflow-y:auto}
+.modal{background:#fff;border-radius:18px;max-width:680px;width:100%;max-height:92vh;overflow:auto;box-shadow:0 30px 80px #0006;animation:pop .14s ease}
+.modal.wide{max-width:920px}.modal.narrow{max-width:480px}@keyframes pop{from{transform:translateY(8px);opacity:.6}to{transform:none;opacity:1}}
+.modal-head{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--border);position:sticky;top:0;background:#fff;z-index:2}.modal-head h3{margin:0;font-size:16px}
+.icon-btn{border:0;background:#f1f5f9;border-radius:9px;width:31px;height:31px;cursor:pointer;font-size:16px;color:#475569}
+.modal-body{padding:18px 20px}.modal-foot{display:flex;justify-content:flex-end;gap:9px;padding:14px 20px;border-top:1px solid var(--border);position:sticky;bottom:0;background:#fff}
+.codebox{background:#0f172a;color:#dbeafe;border-radius:10px;padding:10px 12px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px;word-break:break-all;white-space:pre-wrap;max-height:180px;overflow:auto}
+.kv{display:grid;grid-template-columns:145px 1fr;gap:8px 12px;font-size:13px}.kv dt{color:var(--muted)}.kv dd{margin:0;word-break:break-word}
+.toast-root{position:fixed;right:18px;bottom:18px;z-index:200;display:flex;flex-direction:column;gap:9px;max-width:360px}
+.toast{background:#0f172a;color:#fff;padding:11px 14px;border-radius:11px;box-shadow:0 12px 30px #0004;font-size:13px;animation:pop .15s ease}.toast.error{background:#b91c1c}.toast.success{background:#166534}
+.loading{padding:34px;text-align:center;color:var(--muted)}.empty{padding:34px;text-align:center;color:var(--muted)}
+.overlay{display:none;position:fixed;inset:0;background:#0007;z-index:35}
+.notice{background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;border-radius:12px;padding:12px 14px;font-size:13px}
+@media(max-width:980px){.sidebar{transform:translateX(-100%)}.sidebar.open{transform:none}.sidebar.open+.overlay{display:block}.main{margin-left:0}.hamburger{display:inline-flex}.content{padding:15px}.topbar{padding:0 14px}.row,.row3{grid-template-columns:1fr}.kv{grid-template-columns:1fr}.search{max-width:none;flex:1}}
+</style>
 </head>
-<body class="bg-slate-50 text-slate-900 h-screen overflow-hidden">
-    <!-- Overlay Mobile -->
-    <div id="mobile-overlay" class="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm hidden" onclick="closeMobileMenu()"></div>
-
-    <!-- Sidebar Desktop -->
-    <aside class="w-64 bg-white border-r border-slate-200 h-screen fixed left-0 top-0 z-30">
-        <div class="p-6">
-            <div class="flex items-center gap-3 mb-8">
-                <div class="w-8 h-8 bg-gradient-to-r from-amber-500 to-orange-600 rounded-xl flex items-center justify-center">
-                    <i class="fa-solid fa-store text-white text-sm"></i>
-                </div>
-                <span class="text-lg font-bold tracking-tight">Revendeur<span class="text-slate-500">VPN</span></span>
-            </div>
-            <nav class="space-y-1">
-                <button onclick="showSection('dashboard')" class="sidebar-item active flex items-center gap-3 px-4 py-3 text-slate-600 rounded-lg transition-all" id="nav-dashboard">
-                    <i class="fa-solid fa-chart-pie w-5"></i> Tableau de bord
-                </button>
-                <button onclick="showSection('clients')" class="sidebar-item flex items-center gap-3 px-4 py-3 text-slate-600 rounded-lg transition-all" id="nav-clients">
-                    <i class="fa-solid fa-users w-5"></i> Mes Clients
-                </button>
-                <button onclick="showSection('create')" class="sidebar-item flex items-center gap-3 px-4 py-3 text-slate-600 rounded-lg transition-all" id="nav-create">
-                    <i class="fa-solid fa-plus-circle w-5"></i> Créer Compte
-                </button>
-                <div class="mt-8 pt-6 border-t border-slate-200">
-                    <a href="/logout" class="flex items-center gap-3 px-4 py-3 text-red-500 rounded-lg transition-all">
-                        <i class="fa-solid fa-sign-out w-5"></i> Déconnexion
-                    </a>
-                </div>
-            </nav>
+<body>
+<div class="app">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand"><div class="logo">BV</div><div><strong>Borum VPN</strong><span>Espace revendeur</span></div></div>
+    <nav class="nav" id="nav">
+      <div class="nav-label">Espace revendeur</div>
+      <button class="nav-btn active" data-view="dashboard"><span>▦</span> Vue d'ensemble</button>
+      <button class="nav-btn" data-view="clients"><span>◉</span> Mes clients</button>
+      <div class="nav-label">Compte</div>
+      <button class="nav-btn" data-view="settings"><span>✦</span> Paramètres</button>
+    </nav>
+    <div class="sidebar-foot">Stivaros Panel v3.0.0<br>Accès revendeur sécurisé</div>
+  </aside>
+  <div class="overlay" id="sidebarOverlay" onclick="toggleSidebar(false)"></div>
+  <div class="main">
+    <header class="topbar">
+      <button class="hamburger" onclick="toggleSidebar(true)">☰</button>
+      <h1 id="pageTitle">Vue d'ensemble</h1>
+      <div class="user-chip"><div class="avatar" id="userAvatar">R</div><div><strong id="userName">revendeur</strong><div class="small muted">Revendeur</div></div></div>
+      <button class="btn sm" onclick="logout()">Déconnexion</button>
+    </header>
+    <div class="content">
+      <section id="view-dashboard" class="view active"><div id="dashboardContent" class="stack"><div class="loading">Chargement…</div></div></section>
+      <section id="view-clients" class="view">
+        <div class="section-head"><div><h2>Mes clients</h2><p>Comptes VPN créés depuis votre espace revendeur.</p></div>
+          <div class="toolbar"><input id="clientSearch" class="input sm search" placeholder="Rechercher téléphone, nom, ID…" oninput="renderClients()"><button class="btn" onclick="loadClients()">Actualiser</button><button class="btn primary" onclick="openCreateClient()">+ Nouveau client</button></div></div>
+        <div id="clientsTable" class="card table-wrap"><div class="loading">Chargement…</div></div>
+      </section>
+      <section id="view-settings" class="view">
+        <div class="card card-pad" style="max-width:620px">
+          <h2 style="margin-top:0;font-size:16px">Mot de passe revendeur</h2>
+          <p class="small muted">Modifiez le mot de passe de votre compte revendeur. Les autres sessions seront déconnectées.</p>
+          <form onsubmit="changePassword(event)">
+            <div class="field"><label>Mot de passe actuel</label><input class="input" id="pwCurrent" type="password" required autocomplete="current-password"></div>
+            <div class="field"><label>Nouveau mot de passe (8 caractères minimum)</label><input class="input" id="pwNew" type="password" required minlength="8" autocomplete="new-password"></div>
+            <div class="field"><label>Confirmer le nouveau mot de passe</label><input class="input" id="pwConfirm" type="password" required minlength="8" autocomplete="new-password"></div>
+            <button class="btn primary" type="submit">Changer le mot de passe</button>
+          </form>
         </div>
-    </aside>
-
-    <!-- Mobile Sidebar -->
-    <aside class="fixed inset-y-0 left-0 z-50 w-64 bg-white border-r border-slate-200 transform translate-x-0 transition-transform duration-300" id="mobile-sidebar">
-        <div class="p-6">
-            <div class="flex items-center justify-between mb-8">
-                <div class="flex items-center gap-3">
-                    <div class="w-8 h-8 bg-gradient-to-r from-amber-500 to-orange-600 rounded-xl flex items-center justify-center">
-                        <i class="fa-solid fa-store text-white text-sm"></i>
-                    </div>
-                    <span class="text-lg font-bold tracking-tight">Revendeur<span class="text-slate-500">VPN</span></span>
-                </div>
-                <button onclick="closeMobileMenu()" class="text-slate-600 hover:text-slate-900">
-                    <i class="fa-solid fa-times"></i>
-                </button>
-            </div>
-            <nav class="space-y-1">
-                <button onclick="showSection('dashboard'); closeMobileMenu();" class="sidebar-item active flex items-center gap-3 px-4 py-3 text-slate-600 rounded-lg transition-all">
-                    <i class="fa-solid fa-chart-pie w-5"></i> Tableau de bord
-                </button>
-                <button onclick="showSection('clients'); closeMobileMenu();" class="sidebar-item flex items-center gap-3 px-4 py-3 text-slate-600 rounded-lg transition-all">
-                    <i class="fa-solid fa-users w-5"></i> Mes Clients
-                </button>
-                <button onclick="showSection('create'); closeMobileMenu();" class="sidebar-item flex items-center gap-3 px-4 py-3 text-slate-600 rounded-lg transition-all">
-                    <i class="fa-solid fa-plus-circle w-5"></i> Créer Compte
-                </button>
-                <div class="mt-8 pt-6 border-t border-slate-200">
-                    <a href="/logout" class="flex items-center gap-3 px-4 py-3 text-red-500 rounded-lg transition-all">
-                        <i class="fa-solid fa-sign-out w-5"></i> Déconnexion
-                    </a>
-                </div>
-            </nav>
-        </div>
-    </aside>
-
-    <!-- Main Content -->
-    <div class="ml-0 md:ml-64 h-screen overflow-y-auto bg-slate-50">
-        <header class="bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between sticky top-0 z-40">
-            <div class="flex items-center gap-3">
-                <button onclick="toggleMobileMenu()" class="text-slate-600 hover:text-slate-900 lg:hidden">
-                    <i class="fa-solid fa-bars text-xl"></i>
-                </button>
-                <div class="flex items-center gap-4">
-                    <h1 class="text-lg font-bold text-slate-800" id="page-title">Tableau de bord</h1>
-                    <div class="flex items-center gap-2 text-xs text-slate-500">
-                        <div class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></div>
-                        <span>Revendeur actif</span>
-                    </div>
-                </div>
-            </div>
-            <div class="flex items-center gap-3">
-                <span class="text-sm text-slate-600 hidden sm:inline">Revendeur</span>
-                <div class="w-8 h-8 rounded-full bg-amber-100 flex items-center justify-center text-amber-600 font-medium text-xs">RE</div>
-            </div>
-        </header>
-
-        <main class="p-6">
-            <!-- Dashboard View -->
-            <div id="view-dashboard">
-                <div class="mb-6">
-                    <h2 class="text-xl font-bold text-slate-800">Vue d'ensemble</h2>
-                    <p class="text-slate-600 text-sm mt-1">Gérez votre activité de revendeur VPN</p>
-                </div>
-                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-                    <div class="glass-card p-6 rounded-xl shadow-sm">
-                        <div class="flex items-center justify-between">
-                            <div>
-                                <p class="text-sm text-slate-500">Quota Data Restant</p>
-                                <h3 class="text-2xl font-bold text-slate-800" id="stat-quota">0 Go</h3>
-                            </div>
-                            <div class="w-10 h-10 rounded-lg bg-blue-50 flex items-center justify-center text-blue-600">
-                                <i class="fa-solid fa-droplet"></i>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="glass-card p-6 rounded-xl shadow-sm">
-                        <div class="flex items-center justify-between">
-                            <div>
-                                <p class="text-sm text-slate-500">Configs Restantes</p>
-                                <h3 class="text-2xl font-bold text-slate-800" id="stat-configs">0</h3>
-                            </div>
-                            <div class="w-10 h-10 rounded-lg bg-purple-50 flex items-center justify-center text-purple-600">
-                                <i class="fa-solid fa-layer-group"></i>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="glass-card p-6 rounded-xl shadow-sm">
-                        <div class="flex items-center justify-between">
-                            <div>
-                                <p class="text-sm text-slate-500">Durée Restante</p>
-                                <h3 class="text-2xl font-bold text-slate-800" id="stat-duree">0 jours</h3>
-                            </div>
-                            <div class="w-10 h-10 rounded-lg bg-amber-50 flex items-center justify-center text-amber-600">
-                                <i class="fa-solid fa-calendar-days"></i>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="glass-card p-6 rounded-xl shadow-sm">
-                        <div class="flex items-center justify-between">
-                            <div>
-                                <p class="text-sm text-slate-500">Comptes Clients</p>
-                                <h3 class="text-2xl font-bold text-slate-800" id="stat-clients">0</h3>
-                            </div>
-                            <div class="w-10 h-10 rounded-lg bg-green-50 flex items-center justify-center text-green-600">
-                                <i class="fa-solid fa-users"></i>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="glass-card p-6 rounded-xl shadow-sm">
-                    <h3 class="text-sm font-semibold text-slate-700 mb-4 flex items-center gap-2">
-                        <i class="fa-solid fa-users text-slate-400"></i> Mes Comptes Clients
-                    </h3>
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-sm text-left">
-                            <thead class="text-slate-500 uppercase text-xs border-b border-slate-200">
-                                <tr>
-                                    <th class="px-4 py-3 font-medium">ID</th>
-                                    <th class="px-4 py-3 font-medium">Utilisateur</th>
-                                    <th class="px-4 py-3 font-medium">Serveur</th>
-                                    <th class="px-4 py-3 font-medium">Port</th>
-                                    <th class="px-4 py-3 font-medium">Statut</th>
-                                    <th class="px-4 py-3 font-medium">Action</th>
-                                </tr>
-                            </thead>
-                            <tbody id="clients-table-body" class="divide-y divide-slate-100">
-                                <tr><td colspan="6" class="px-4 py-8 text-center text-slate-400">Chargement...</td></tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Mes Comptes View -->
-            <div id="view-clients" class="hidden">
-                <div class="mb-6 flex items-center justify-between">
-                    <h2 class="text-xl font-bold text-slate-800">Mes Comptes Clients</h2>
-                    <button class="btn-gradient text-white font-semibold py-2 px-4 rounded-lg text-sm hover:shadow-lg transition-all" onclick="showSection('create')">
-                        <i class="fa-solid fa-plus mr-2"></i> Créer un compte
-                    </button>
-                </div>
-                <div class="glass-card p-6 rounded-xl shadow-sm">
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-sm text-left">
-                            <thead class="text-slate-500 uppercase text-xs border-b border-slate-200">
-                                <tr>
-                                    <th class="px-4 py-3 font-medium">ID</th>
-                                    <th class="px-4 py-3 font-medium">Utilisateur</th>
-                                    <th class="px-4 py-3 font-medium">Serveur</th>
-                                    <th class="px-4 py-3 font-medium">Port</th>
-                                    <th class="px-4 py-3 font-medium">Statut</th>
-                                    <th class="px-4 py-3 font-medium">Action</th>
-                                </tr>
-                            </thead>
-                            <tbody id="clients-table-body-2" class="divide-y divide-slate-100">
-                                <tr><td colspan="6" class="px-4 py-8 text-center text-slate-400">Chargement...</td></tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Créer Compte View -->
-            <div id="view-create" class="hidden">
-                <div class="mb-6">
-                    <h2 class="text-xl font-bold text-slate-800">Créer un Compte Client</h2>
-                    <p class="text-slate-600 text-sm mt-1">Créez un nouveau compte VPN pour votre client</p>
-                </div>
-                <div class="glass-card p-6 rounded-xl shadow-sm max-w-2xl">
-                    <form id="createAccountForm" class="space-y-6">
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                            <div class="form-group">
-                                <label class="block text-sm font-medium text-slate-700 mb-1">Nom du client</label>
-                                <input type="text" id="client-name" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-amber-400 focus:outline-none" placeholder="Nom du client">
-                            </div>
-                            <div class="form-group">
-                                <label class="block text-sm font-medium text-slate-700 mb-1">Utilisateur SSH</label>
-                                <input type="text" id="client-user" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-amber-400 focus:outline-none" required>
-                            </div>
-                            <div class="form-group">
-                                <label class="block text-sm font-medium text-slate-700 mb-1">Mot de passe</label>
-                                <input type="password" id="client-pass" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-amber-400 focus:outline-none" required>
-                            </div>
-                            <div class="form-group">
-                                <label class="block text-sm font-medium text-slate-700 mb-1">Path HTTP</label>
-                                <input type="text" id="client-path" value="/tieme" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-amber-400 focus:outline-none" required>
-                            </div>
-                        </div>
-                        <div class="form-group">
-                            <label class="block text-sm font-medium text-slate-700 mb-1">Payload HTTP</label>
-                            <textarea id="client-payload" rows="5" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-amber-400 focus:outline-none font-mono text-sm" placeholder="GET / HTTP/1.1[crlf]..."></textarea>
-                        </div>
-                        <div class="pt-6 flex gap-3">
-                            <button type="button" onclick="showSection('clients')" class="flex-1 px-4 py-3 bg-slate-100 text-slate-700 rounded-lg font-medium hover:bg-slate-200 transition-all">Annuler</button>
-                            <button type="submit" class="flex-1 px-4 py-3 bg-gradient-to-r from-amber-500 to-orange-600 text-white font-semibold rounded-lg hover:shadow-lg transition-all">Créer le compte</button>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        </main>
+      </section>
     </div>
+  </div>
+</div>
+<div id="modalRoot"></div>
+<div id="toastRoot" class="toast-root"></div>
+<script>
+'use strict';
+const state={user:null,stats:null,families:[],clients:[],activeView:'dashboard'};
+const TITLES={dashboard:"Vue d'ensemble",clients:"Mes clients",settings:"Paramètres"};
+const $=id=>document.getElementById(id);
+async function api(path,opts){
+  opts=opts||{};
+  const init={method:opts.method||'GET',credentials:'same-origin',headers:{'X-Requested-With':'XMLHttpRequest'}};
+  if(opts.body!==undefined){init.headers['Content-Type']='application/json';init.body=JSON.stringify(opts.body)}
+  let r;try{r=await fetch(path,init)}catch(e){throw new Error('Serveur injoignable')}
+  let j=null;try{j=await r.json()}catch(e){}
+  if(r.status===401){location.replace('/login');throw new Error('Session expirée')}
+  if(!r.ok||!j||!j.ok){const err=new Error((j&&j.error)||('Erreur HTTP '+r.status));err.status=r.status;throw err}
+  return j.data;
+}
+function esc(v){return String(v===null||v===undefined?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function humanBytes(n){n=Number(n||0);if(!isFinite(n)||n<=0)return '0 B';const u=['B','KB','MB','GB','TB'];let i=0;while(n>=1024&&i<u.length-1){n/=1024;i++}return(i===0?Math.round(n):n.toFixed(1))+' '+u[i]}
+function fmtDate(v){if(!v)return '—';return esc(String(v).replace('T',' ').slice(0,19))}
+function badge(status){const labels={active:'Actif',expired:'Expiré',blocked:'Bloqué',orphan:'Orphelin'};const cls={active:'active',expired:'expired',blocked:'blocked',orphan:'orphan'}[status]||'orphan';return `<span class="badge ${cls}">${esc(labels[status]||status||'—')}</span>`}
+function progressBar(p){p=Math.max(0,Math.min(100,Number(p||0)));return `<div class="progress ${p>=100?'danger':p>=80?'warn':''}"><span style="width:${p}%"></span></div>`}
+function statusBadge(u){if(!u.user_exists)return badge('orphan');return badge(u.status||(u.user_active?'active':'blocked'))}
+function copyBtn(text,label){return `<button type="button" class="btn sm" data-copy="${esc(text)}" onclick="copyThis(this)">${esc(label||'Copier')}</button>`}
+function copyThis(el){copyText(el.getAttribute('data-copy')||'')}
+function copyText(text){const done=()=>toast('Copié dans le presse-papiers','success');if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(text).then(done).catch(()=>fallbackCopy(text,done));else fallbackCopy(text,done)}
+function fallbackCopy(text,done){const ta=document.createElement('textarea');ta.value=text;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();try{document.execCommand('copy');done()}catch(e){toast('Copie impossible','error')}document.body.removeChild(ta)}
+function toast(msg,type){const d=document.createElement('div');d.className='toast '+(type||'');d.textContent=msg;$('toastRoot').appendChild(d);setTimeout(()=>{d.style.opacity='0';d.style.transition='opacity .3s';setTimeout(()=>d.remove(),320)},3200)}
+function toggleSidebar(open){$('sidebar').classList.toggle('open',open)}
+function closeModal(){$('modalRoot').innerHTML=''}
+function openModal(title,bodyHtml,footHtml,opts){opts=opts||{};$('modalRoot').innerHTML=`<div class="modal-backdrop" id="modalBackdrop"><div class="modal ${opts.wide?'wide':''} ${opts.narrow?'narrow':''}" role="dialog" aria-modal="true"><div class="modal-head"><h3>${esc(title)}</h3><button class="icon-btn" type="button" onclick="closeModal()">×</button></div><div class="modal-body">${bodyHtml}</div>${footHtml?`<div class="modal-foot">${footHtml}</div>`:''}</div></div>`;const bd=$('modalBackdrop');if(bd)bd.addEventListener('mousedown',e=>{if(e.target===bd)closeModal()})}
+function showResult(title,html,wide){openModal(title,html,`<button class="btn primary" onclick="closeModal()">Fermer</button>`,{wide:!!wide})}
+function syncBadge(ok){return ok===false?'<span class="badge blocked">Synchronisation en échec</span>':'<span class="badge active">Synchronisé</span>'}
+function selectedFamilies(){return Array.from(document.querySelectorAll('input[name="cl-families"]:checked')).map(x=>x.value)}
+function quotaPayloadFromForm(valId,unitId){const raw=$(valId).value.trim(),unit=$(unitId).value;if(raw===''||Number(raw)===0)return{quota_mb:0};const n=Number(raw);if(!isFinite(n)||n<0)throw new Error('Quota invalide');return unit==='gb'?{quota_gb:n}:{quota_mb:n}}
+function configDetailHtml(c){
+  const rows=[];rows.push(['ID / Famille',`#${c.id} · <strong>${esc(c.label||c.mode||'Xray')}</strong>`]);
+  rows.push(['Serveur',`${esc(c.server_address||'—')}:${esc(c.server_port||'—')}`]);
+  rows.push(['Protocole',`${esc(c.protocol||'—')} / ${esc(c.transport||'—')}${Number(c.tls)?' / TLS':''}`]);
+  rows.push(['SNI / Host',`${esc(c.sni||'—')} / ${esc(c.host||'—')}`]);rows.push(['Path',esc(c.path||'—')]);
+  if(c.xray_uuid)rows.push(['UUID Xray',`<span class="mono">${esc(c.xray_uuid)}</span> ${copyBtn(c.xray_uuid)}`]);
+  if(c.ssh_user)rows.push(['Utilisateur SSH',`<span class="mono">${esc(c.ssh_user)}</span> ${copyBtn(c.ssh_user)}`]);
+  if(c.ssh_pass)rows.push(['Mot de passe SSH',`<span class="mono">${esc(c.ssh_pass)}</span> ${copyBtn(c.ssh_pass)}`]);
+  if(c.zivpn_password)rows.push(['Mot de passe ZIVPN',`<span class="mono">${esc(c.zivpn_password)}</span> ${copyBtn(c.zivpn_password)}`]);
+  if(c.port_range)rows.push(['Plages de ports',esc(c.port_range)]);
+  if(c.nameserver)rows.push(['Nameserver SlowDNS',`<span class="mono">${esc(c.nameserver)}</span> ${copyBtn(c.nameserver)}`]);
+  if(c.slowdns_pubkey)rows.push(['Clé publique SlowDNS',`<span class="mono">${esc(c.slowdns_pubkey)}</span> ${copyBtn(c.slowdns_pubkey)}`]);
+  let html=`<dl class="kv">${rows.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`;
+  if(c.ssh_payload)html+=`<div class="field" style="margin-top:12px"><label>Payload SSH</label><div class="codebox">${esc(c.ssh_payload)}</div><div style="margin-top:6px">${copyBtn(c.ssh_payload,'Copier le payload')}</div></div>`;
+  return html;
+}
+async function init(){
+  try{
+    const d=await api('/api/auth/me');state.user=d.user;const name=state.user.username||'revendeur';
+    $('userName').textContent=name;$('userAvatar').textContent=name.slice(0,1).toUpperCase();
+    document.querySelectorAll('.nav-btn').forEach(b=>b.addEventListener('click',()=>showView(b.dataset.view)));
+    showView('dashboard');
+  }catch(e){if(e.message!=='Session expirée'){document.querySelector('.content').innerHTML=`<div class="card card-pad">Erreur : ${esc(e.message)}</div>`}}
+}
+function showView(view){
+  state.activeView=view;
+  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id==='view-'+view));
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.view===view));
+  $('pageTitle').textContent=TITLES[view]||view;toggleSidebar(false);
+  if(view==='dashboard')loadDashboard();else if(view==='clients')loadClients();
+}
+async function logout(){try{await api('/api/auth/logout',{method:'POST',body:{}})}catch(e){}location.replace('/login')}
+async function changePassword(ev){ev.preventDefault();const cur=$('pwCurrent').value,nw=$('pwNew').value,cf=$('pwConfirm').value;if(nw!==cf){toast('Les deux mots de passe ne correspondent pas','error');return}try{await api('/api/auth/password',{method:'POST',body:{current_password:cur,new_password:nw}});$('pwCurrent').value='';$('pwNew').value='';$('pwConfirm').value='';toast('Mot de passe modifié','success')}catch(e){toast(e.message,'error')}}
 
-    <script>
-        function toggleMobileMenu() {
-            const sidebar = document.getElementById('mobile-sidebar');
-            const overlay = document.getElementById('mobile-overlay');
-            sidebar.classList.toggle('translate-x-0');
-            sidebar.classList.toggle('-translate-x-full');
-            overlay.classList.toggle('hidden');
-        }
+/* ── Vue d'ensemble ─────────────────────────────────────────────── */
+async function loadDashboard(){
+  $('dashboardContent').innerHTML='<div class="loading">Chargement…</div>';
+  try{
+    const d=await api('/api/reseller/stats');state.stats=d.stats;state.families=d.families||[];const s=state.stats;
+    const quotaPct=s.quota_data_gb>0?Math.min(100,Math.round((Number(s.quota_data_used_gb||0)/s.quota_data_gb)*100)):0;
+    const cfgPct=s.max_configs>0?Math.min(100,Math.round(s.configs_created/s.max_configs*100)):0;
+    const allowed=state.families.filter(f=>f.allowed);
+    $('dashboardContent').innerHTML=`
+      <div class="cards">
+        <div class="card stat blue"><div class="label">Mes clients</div><div class="value">${s.clients_count}</div><div class="sub">${s.clients_orphans?s.clients_orphans+' mapping(s) orphelin(s)':'Comptes actifs et expirés confondus'}</div></div>
+        <div class="card stat green"><div class="label">Quota data alloué</div><div class="value">${s.used_quota_mb||0} <span class="small muted">Mo</span></div><div class="sub">${s.quota_data_gb>0?'Sur '+s.quota_data_gb+' Go accordés · reste '+s.quota_remaining_gb+' Go':'Quota illimité'}</div>${s.quota_data_gb>0?progressBar(quotaPct):''}</div>
+        <div class="card stat purple"><div class="label">Configurations</div><div class="value">${s.configs_created}${s.max_configs>0?' <span class="small muted">/ '+s.max_configs+'</span>':''}</div><div class="sub">${s.max_configs>0?(s.configs_remaining+' restantes'):'Limite illimitée'}</div>${s.max_configs>0?progressBar(cfgPct):''}</div>
+        <div class="card stat orange"><div class="label">Expiration du compte</div><div class="value" style="font-size:20px">${fmtDate(s.expires_at)}</div><div class="sub">${s.expired?'<span class="badge expired">Expiré</span>':(s.days_remaining!==null&&s.days_remaining!==undefined?s.days_remaining+' jour(s) restant(s)':'Sans expiration')}</div></div>
+      </div>
+      <div class="card card-pad">
+        <div class="section-head"><div><h2>Familles autorisées</h2><p>Vous pouvez créer ces types de configurations pour vos clients.</p></div><button class="btn primary" onclick="openCreateClient()">+ Nouveau client</button></div>
+        <div class="cards">
+          ${allowed.map(f=>`<div class="card card-pad"><strong>${esc(f.label)}</strong><div class="small muted" style="margin-top:4px">${esc(f.desc)}</div><div style="margin-top:8px"><span class="badge blue">${f.count} configuration${f.count>1?'s':''} par client</span></div></div>`).join('')||'<div class="empty">Aucune famille autorisée. Contactez votre administrateur.</div>'}
+        </div>
+      </div>
+      <div class="notice">Rappel : le quota alloué à un client est déduit de votre quota data. Les comptes créés restent accessibles même si votre compte revendeur est désactivé, mais vous ne pouvez plus en créer.</div>`;
+  }catch(e){$('dashboardContent').innerHTML=`<div class="card card-pad">Erreur : ${esc(e.message)}</div>`;toast(e.message,'error')}
+}
 
-        function closeMobileMenu() {
-            const sidebar = document.getElementById('mobile-sidebar');
-            const overlay = document.getElementById('mobile-overlay');
-            sidebar.classList.add('-translate-x-full');
-            sidebar.classList.remove('translate-x-0');
-            overlay.classList.add('hidden');
-        }
+/* ── Clients ────────────────────────────────────────────────────── */
+async function loadClients(){
+  $('clientsTable').innerHTML='<div class="loading">Chargement…</div>';
+  try{const d=await api('/api/reseller/clients');state.clients=d.clients||[];renderClients()}
+  catch(e){$('clientsTable').innerHTML=`<div class="empty">Erreur : ${esc(e.message)}</div>`;toast(e.message,'error')}
+}
+function renderClients(){
+  const q=($('clientSearch').value||'').trim().toLowerCase();
+  const list=state.clients.filter(c=>!q||[c.id,c.user_id,c.phone,c.name,c.client_name].some(v=>String(v||'').toLowerCase().includes(q)));
+  if(!state.clients.length){$('clientsTable').innerHTML='<div class="empty">Aucun client. Cliquez sur « Nouveau client » pour en créer un.</div>';return}
+  $('clientsTable').innerHTML=`<table><thead><tr><th>Client</th><th>Téléphone</th><th>Statut</th><th>Quota</th><th>Configs</th><th>Expiration</th><th>Actions</th></tr></thead><tbody>
+    ${list.map(c=>{
+      const qmb=Number(c.quota_mb||0),lim=qmb*1024*1024,used=Number(c.bytes_used||0),pct=lim?Math.round(used/lim*1000)/10:0;
+      return `<tr>
+        <td><strong>${esc(c.name||c.client_name||'Client')}</strong><div class="small muted">mapping #${c.id}${c.user_id?' · compte #'+c.user_id:''}</div></td>
+        <td><strong>${esc(c.phone||'—')}</strong></td>
+        <td>${statusBadge(c)}</td>
+        <td style="min-width:150px">${c.user_exists?(qmb>0?`${esc(humanBytes(used))} / ${esc(humanBytes(lim))}<div class="small muted">${pct}%</div>${progressBar(pct)}`:'<span class="badge blue">Illimité</span>'):'—'}</td>
+        <td><span class="badge blue">${c.config_count||0}</span></td>
+        <td>${fmtDate(c.expires_at)}</td>
+        <td><div style="display:flex;gap:5px;flex-wrap:wrap">
+          <button class="btn sm" onclick="openClientDetails(${c.id})">Détails</button>
+          <button class="btn sm" onclick="openEditClient(${c.id})">Modifier</button>
+          <button class="btn sm danger" onclick="openDeleteClient(${c.id})">Suppr.</button>
+        </div></td></tr>`}).join('')}
+    ${list.length?'':'<tr><td colspan="7" class="empty">Aucun résultat.</td></tr>'}
+  </tbody></table>`;
+}
+async function openCreateClient(){
+  let s;
+  try{const d=await api('/api/reseller/stats');state.stats=d.stats;state.families=d.families||[];s=state.stats}
+  catch(e){toast(e.message,'error');return}
+  if(!s.is_active||s.expired){toast('Votre compte revendeur est désactivé ou expiré','error');return}
+  const allowed=state.families.filter(f=>f.allowed);
+  const rem=s.quota_data_gb>0?`Quota restant : <strong>${s.quota_remaining_gb} Go</strong> (${s.used_quota_mb} Mo alloués / ${s.quota_data_gb} Go).`:'Quota data illimité.';
+  const groups={};allowed.forEach(f=>{if(!groups[f.group])groups[f.group]=[];groups[f.group].push(f)});
+  const checks=Object.keys(groups).map(g=>`<div class="small muted" style="margin:9px 0 4px;font-weight:700;text-transform:uppercase;letter-spacing:.06em">${esc(g)}</div><div class="check-grid">${groups[g].map(f=>`<label class="check"><input type="checkbox" name="cl-families" value="${esc(f.key)}"><span><strong>${esc(f.label)} <span class="badge blue">${f.count} config${f.count>1?'s':''}</span></strong><small>${esc(f.desc)}</small></span></label>`).join('')}</div>`).join('');
+  openModal('Nouveau client',`
+    <div class="notice" style="margin-bottom:14px">${rem}${s.max_configs>0?` Configurations restantes : <strong>${s.configs_remaining}</strong> / ${s.max_configs}.`:''} Expiration de votre compte : <strong>${fmtDate(s.expires_at)}</strong>.</div>
+    <form id="createClientForm" onsubmit="handleCreateClient(event)">
+      <div class="row">
+        <div class="field"><label>Téléphone *</label><input class="input" id="cl-phone" required placeholder="6XXXXXXXX" autocomplete="off"></div>
+        <div class="field"><label>Nom / Libellé</label><input class="input" id="cl-name" maxlength="48" placeholder="Nom du client"></div>
+      </div>
+      <div class="row3">
+        <div class="field"><label>Type de durée</label><select class="input" id="cl-type"><option value="jours">Jours</option><option value="heures">Heures</option></select></div>
+        <div class="field"><label>Durée *</label><input class="input" id="cl-duration" type="number" min="1" value="30" required></div>
+        <div class="field"><label>Multi-appareil</label><select class="input" id="cl-multi"><option value="0">Non</option><option value="1">Oui</option></select></div>
+      </div>
+      <div class="row">
+        <div class="field"><label>Quota data du client</label><input class="input" id="cl-quota" type="number" min="0" step="any" value="0" placeholder="0 = illimité"></div>
+        <div class="field"><label>Unité</label><select class="input" id="cl-quota-unit"><option value="mb">Mo</option><option value="gb">Go</option></select></div>
+      </div>
+      <div class="field"><label>Familles à créer *</label>${checks}<div class="hint">Seules les familles autorisées par l'administrateur sont proposées. Le quota demandé est déduit de votre quota data.</div></div>
+    </form>`,
+    `<button class="btn" onclick="closeModal()">Annuler</button><button class="btn primary" id="cl-submit" type="button" onclick="document.getElementById('createClientForm').requestSubmit()">Créer le client</button>`,{wide:true});
+}
+async function handleCreateClient(ev){
+  ev.preventDefault();const families=selectedFamilies();
+  if(!families.length){toast('Sélectionnez au moins une famille','error');return}
+  const payload={phone:$('cl-phone').value.trim(),name:$('cl-name').value.trim(),account_type:$('cl-type').value,duration:Number($('cl-duration').value),multi_device:$('cl-multi').value,families};
+  try{Object.assign(payload,quotaPayloadFromForm('cl-quota','cl-quota-unit'))}catch(e){toast(e.message,'error');return}
+  const btn=$('cl-submit');btn.disabled=true;btn.textContent='Création…';
+  try{
+    const d=await api('/api/reseller/clients',{method:'POST',body:payload});const u=d.user,cfgs=d.configs||[];
+    const html=`<div class="card card-pad" style="margin-bottom:12px">
+      <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><strong>Compte #${u.id} — ${esc(u.phone)}</strong>${syncBadge(d.sync_ok)}</div>
+      <dl class="kv" style="margin-top:10px">
+        <dt>Code d'activation</dt><dd><span class="mono">${esc(u.activation_code)}</span> ${copyBtn(u.activation_code)}</dd>
+        <dt>Expiration</dt><dd>${fmtDate(u.expires_at)}</dd><dt>Quota</dt><dd>${esc(u.quota_human)}</dd><dt>Configurations</dt><dd>${cfgs.length}</dd>
+      </dl></div>${cfgs.map(c=>`<div class="card card-pad" style="margin-top:10px">${configDetailHtml(c)}</div>`).join('')}`;
+    openModal('Client créé avec succès',html,`<button class="btn primary" onclick="closeModal()">Fermer</button>`,{wide:true});
+    loadClients();
+  }catch(e){btn.disabled=false;btn.textContent='Créer le client';toast(e.message,'error')}
+}
+async function openClientDetails(id){
+  try{
+    const d=await api('/api/reseller/clients/'+id);const u=d.user,cfgs=d.configs||[];
+    const cfgsHtml=cfgs.map(c=>`<div class="card card-pad" style="margin-top:10px">${configDetailHtml(c)}</div>`).join('')||'<div class="empty">Aucune configuration.</div>';
+    openModal(`Client #${u.id} — ${u.phone}`,`
+      <dl class="kv">
+        <dt>Statut</dt><dd>${badge(u.status)}</dd>
+        <dt>Téléphone / Nom</dt><dd>${esc(u.phone)} · ${esc(u.name||'—')}</dd>
+        <dt>Code d'activation</dt><dd><span class="mono">${esc(u.activation_code)}</span> ${copyBtn(u.activation_code)}</dd>
+        <dt>Quota</dt><dd>${esc(u.used_human)} / ${esc(u.quota_human)}</dd>
+        <dt>Expiration</dt><dd>${fmtDate(u.expires_at)}</dd>
+        <dt>Créé le</dt><dd>${fmtDate(u.created_at)}</dd>
+      </dl>
+      <div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:14px">
+        <button class="btn sm" onclick="closeModal();openEditClient(${id})">Modifier</button>
+        <button class="btn sm danger" onclick="closeModal();openDeleteClient(${id})">Supprimer le client</button>
+      </div>
+      <h3 style="margin:18px 0 4px;font-size:14px">Configurations (${cfgs.length})</h3>${cfgsHtml}`,
+      `<button class="btn primary" onclick="closeModal()">Fermer</button>`,{wide:true});
+  }catch(e){toast(e.message,'error')}
+}
+function openEditClient(id){
+  const c=state.clients.find(x=>x.id===id);if(!c){toast('Client introuvable','error');return}
+  if(!c.user_exists){toast('Ce compte client a été supprimé','error');return}
+  const q=Number(c.quota_mb||0);const unit=(q>0&&q%1024===0)?'gb':'mb';const val=q>0?(unit==='gb'?q/1024:q):'';
+  openModal('Modifier le client '+c.phone,`
+    <form id="editClientForm" onsubmit="handleEditClient(event,${c.user_id})">
+      <div class="row">
+        <div class="field"><label>Nom</label><input class="input" id="ec-name" value="${esc(c.name||'')}" maxlength="48"></div>
+        <div class="field"><label>Statut</label><select class="input" id="ec-active"><option value="1" ${c.user_active?'selected':''}>Actif</option><option value="0" ${!c.user_active?'selected':''}>Bloqué</option></select></div>
+      </div>
+      <div class="row">
+        <div class="field"><label>Quota data du client (0 = illimité)</label><input class="input" id="ec-quota" type="number" min="0" step="any" value="${val}"></div>
+        <div class="field"><label>Unité</label><select class="input" id="ec-quota-unit"><option value="mb" ${unit==='mb'?'selected':''}>Mo</option><option value="gb" ${unit==='gb'?'selected':''}>Go</option></select></div>
+      </div>
+      <div class="field"><label>Prolonger de (jours)</label><input class="input" id="ec-add-days" type="number" min="1" placeholder="ex. 30"><div class="hint">Expiration actuelle : ${fmtDate(c.expires_at)}. Ne peut pas dépasser l'expiration de votre compte revendeur.</div></div>
+    </form>`,
+    `<button class="btn" onclick="closeModal()">Annuler</button><button class="btn primary" id="ec-submit" type="button" onclick="document.getElementById('editClientForm').requestSubmit()">Enregistrer</button>`);
+}
+async function handleEditClient(ev,userId){
+  ev.preventDefault();const payload={name:$('ec-name').value.trim(),active:$('ec-active').value};
+  try{Object.assign(payload,quotaPayloadFromForm('ec-quota','ec-quota-unit'))}catch(e){toast(e.message,'error');return}
+  const add=$('ec-add-days').value.trim();if(add)payload.add_days=Number(add);
+  const btn=$('ec-submit');btn.disabled=true;btn.textContent='Enregistrement…';
+  try{
+    const c=state.clients.find(x=>x.user_id===userId);
+    if(!c)throw new Error('Client introuvable');
+    await api('/api/reseller/clients/'+c.id,{method:'PUT',body:payload});
+    closeModal();toast('Client mis à jour','success');loadClients();
+  }catch(e){btn.disabled=false;btn.textContent='Enregistrer';toast(e.message,'error')}
+}
+function openDeleteClient(id){
+  const c=state.clients.find(x=>x.id===id);if(!c)return;
+  const phone=c.phone||'';
+  openModal('Supprimer le client'+(phone?' '+phone:''),`
+    <div class="card card-pad" style="border-color:#fecaca;background:#fef2f2"><strong>Action irréversible.</strong> ${c.user_exists?`Le compte client ${esc(phone)}, ses ${c.config_count||0} configurations, son compte SSH dédié et ses identifiants ZIVPN seront supprimés.`:'Le mapping de ce client sera supprimé.'} Votre quota data alloué sera libéré.</div>
+    ${c.user_exists?`<div class="field" style="margin-top:14px"><label>Pour confirmer, saisissez le numéro de téléphone : <strong>${esc(phone)}</strong></label><input class="input" id="delClientConfirm" autocomplete="off" placeholder="${esc(phone)}"></div>`:`<div class="hint" style="margin-top:12px">Ce client n'a plus de compte associé.</div>`}`,
+    `<button class="btn" onclick="closeModal()">Annuler</button><button class="btn danger" id="delClientBtn" onclick="confirmDeleteClient(${id},'${esc(phone)}')">Supprimer définitivement</button>`,{narrow:true});
+}
+async function confirmDeleteClient(id,phone){
+  const c=state.clients.find(x=>x.id===id);
+  let val=phone;
+  if(c&&c.user_exists){val=($('delClientConfirm').value||'').trim();if(val!==phone){toast('Le numéro saisi ne correspond pas','error');return}}
+  const btn=$('delClientBtn');btn.disabled=true;btn.textContent='Suppression…';
+  try{await api('/api/reseller/clients/'+id,{method:'DELETE',body:{confirm:val}});closeModal();toast('Client supprimé','success');loadClients()}
+  catch(e){btn.disabled=false;btn.textContent='Supprimer définitivement';toast(e.message,'error')}
+}
 
-        function showSection(sectionId) {
-            document.querySelectorAll('[id^="view-"]').forEach(el => el.classList.add('hidden'));
-            document.getElementById('view-' + sectionId).classList.remove('hidden');
-            
-            document.querySelectorAll('.sidebar-item').forEach(el => {
-                el.classList.remove('active', 'text-slate-900', 'bg-slate-100');
-                el.classList.add('text-slate-600');
-            });
-            
-            const items = document.querySelectorAll('.sidebar-item');
-            items.forEach(item => {
-                if (item.textContent.trim().toLowerCase().includes(sectionId === 'dashboard' ? 'tableau' : sectionId === 'clients' ? 'clients' : sectionId === 'create' ? 'créer' : '')) {
-                    item.classList.remove('text-slate-600');
-                    item.classList.add('active', 'text-slate-900', 'bg-slate-100');
-                }
-            });
-            
-            document.getElementById('page-title').textContent = 
-                sectionId === 'dashboard' ? 'Tableau de bord' :
-                sectionId === 'clients' ? 'Mes Comptes Clients' :
-                sectionId === 'create' ? 'Créer un Compte' :
-                'Dashboard';
-            
-            if (sectionId === 'dashboard') loadDashboard();
-            if (sectionId === 'clients') loadClients();
-        }
-
-        async function loadDashboard() {
-            try {
-                const res = await fetch('/reseller/api/clients');
-                const data = await res.json();
-                const clients = data.clients || [];
-                document.getElementById('stat-clients').textContent = clients.length;
-                document.getElementById('stat-quota').textContent = 'Illimité';
-                document.getElementById('stat-configs').textContent = clients.length;
-                document.getElementById('stat-duree').textContent = '30 jours';
-            } catch (e) {
-                console.error(e);
-            }
-            loadClientsTable();
-        }
-
-        async function loadClientsTable() {
-            try {
-                const res = await fetch('/reseller/api/clients');
-                const data = await res.json();
-                const clients = data.clients || [];
-                
-                const tbody = document.getElementById('clients-table-body');
-                const tbody2 = document.getElementById('clients-table-body-2');
-                
-                if (clients.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-8 text-center text-slate-400">Aucun client</td></tr>';
-                    tbody2.innerHTML = '<tr><td colspan="6" class="px-4 py-8 text-center text-slate-400">Aucun client</td></tr>';
-                    return;
-                }
-                
-                let html = '';
-                clients.forEach(c => {
-                    html += `
-                        <tr class="hover:bg-slate-50/50">
-                            <td class="px-4 py-3 font-mono text-xs text-slate-500">#${c.id}</td>
-                            <td class="px-4 py-3 font-medium text-slate-700">${c.client_name || c.ssh_user || 'N/A'}</td>
-                            <td class="px-4 py-3 font-medium text-slate-700">${c.server_address || 'N/A'}</td>
-                            <td class="px-4 py-3 font-mono text-sm text-slate-600">${c.server_port || '80'}</td>
-                            <td class="px-4 py-3"><span class="badge badge-green">${c.status || 'Actif'}</span></td>
-                            <td class="px-4 py-3"><button class="btn-danger text-xs px-2 py-1">Supprimer</button></td>
-                        </tr>
-                    `;
-                });
-                tbody.innerHTML = html;
-                tbody2.innerHTML = html;
-            } catch (e) {
-                console.error(e);
-            }
-        }
-
-        async function loadClients() {
-            loadClientsTable();
-        }
-
-        document.getElementById('createAccountForm').addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const btn = e.target.querySelector('button[type="submit"]');
-            const originalText = btn.textContent;
-            btn.textContent = 'Création...';
-            btn.disabled = true;
-            
-            const client_name = document.getElementById('client-name').value;
-            const ssh_user = document.getElementById('client-user').value;
-            const ssh_pass = document.getElementById('client-pass').value;
-            const path = document.getElementById('client-path').value;
-            const payload = document.getElementById('client-payload').value;
-            
-            try {
-                const res = await fetch('/api/reseller/create-vpn-config', {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({
-                        client_name: client_name,
-                        ssh_user: ssh_user,
-                        ssh_pass: ssh_pass,
-                        ssh_payload: payload,
-                        path: path,
-                        server_address: 'vlo4.kingom.ggff.net',
-                        server_port: 80
-                    })
-                });
-                const data = await res.json();
-                if (data.ok) {
-                    alert('Compte client créé avec succès !');
-                    document.getElementById('createAccountForm').reset();
-                    showSection('clients');
-                    loadClientsTable();
-                } else {
-                    alert('Erreur : ' + (data.error || 'inconnue'));
-                }
-            } catch (err) {
-                alert('Erreur réseau : ' + err.message);
-            } finally {
-                btn.textContent = originalText;
-                btn.disabled = false;
-            }
-        });
-
-        loadDashboard();
-    </script>
+init();
+</script>
 </body>
 </html>

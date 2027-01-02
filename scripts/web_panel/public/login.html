@@ -1,99 +1,82 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Connexion - Panel Web 3XUI</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
-    <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
-        body { font-family: 'Inter', sans-serif; }
-        .glass { background: rgba(255, 255, 255, 0.85); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.2); }
-        .glass-dark { background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.1); }
-        .gradient-text { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
-        .btn-gradient { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
-        .btn-gradient:hover { background: linear-gradient(135deg, #5568d3 0%, #6a5acd 100%); }
-    </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Connexion — Borum VPN / Stivaros</title>
+<style>
+:root{--bg:#0b1220;--card:#111c31;--border:#22314d;--text:#e8eef9;--muted:#93a4c2;--accent:#38bdf8;--accent2:#6366f1;--danger:#fb7185}
+*{box-sizing:border-box}html,body{height:100%}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Ubuntu,sans-serif;color:var(--text);
+background:radial-gradient(1200px 600px at 10% -10%,#1e3a8a55,transparent),radial-gradient(900px 500px at 110% 110%,#0e749055,transparent),var(--bg);
+display:flex;align-items:center;justify-content:center;padding:24px}
+.login-card{width:100%;max-width:420px;background:linear-gradient(180deg,#132039,#0f192c);border:1px solid var(--border);border-radius:20px;
+box-shadow:0 30px 70px #00000066;padding:34px 30px}
+.brand{display:flex;align-items:center;gap:12px;margin-bottom:26px}
+.logo{width:46px;height:46px;border-radius:13px;display:grid;place-items:center;font-weight:800;font-size:18px;color:#06101f;
+background:linear-gradient(135deg,var(--accent),var(--accent2));box-shadow:0 8px 22px #38bdf855}
+.brand h1{margin:0;font-size:19px}.brand p{margin:3px 0 0;font-size:12px;color:var(--muted)}
+label{display:block;font-size:13px;color:var(--muted);margin:0 0 6px}
+input{width:100%;padding:12px 13px;border-radius:11px;border:1px solid var(--border);background:#0a1425;color:var(--text);font-size:15px;outline:none}
+input:focus{border-color:var(--accent);box-shadow:0 0 0 3px #38bdf822}
+.field{margin-bottom:16px;position:relative}
+.pw-toggle{position:absolute;right:10px;top:30px;background:none;border:none;color:var(--muted);cursor:pointer;font-size:12px;padding:6px}
+.btn{width:100%;padding:13px;border:none;border-radius:11px;font-size:15px;font-weight:700;cursor:pointer;
+background:linear-gradient(135deg,var(--accent),var(--accent2));color:#07101f;transition:filter .15s}
+.btn:hover{filter:brightness(1.08)}.btn:disabled{opacity:.6;cursor:wait}
+.error{display:none;background:#fb71851a;border:1px solid #fb718555;color:#fecdd3;padding:10px 12px;border-radius:10px;font-size:13px;margin-bottom:14px}
+.error.show{display:block}
+.note{margin-top:18px;font-size:12px;color:var(--muted);text-align:center;line-height:1.5}
+</style>
 </head>
-<body class="bg-gradient-to-br from-slate-50 via-slate-100 to-slate-200 min-h-screen flex items-center justify-center">
-    <div class="w-full max-w-md p-4">
-        <div class="glass rounded-2xl p-8 shadow-2xl">
-            <div class="text-center mb-8">
-                <div class="w-16 h-16 bg-gradient-to-br from-slate-800 to-slate-900 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg">
-                    <i class="fa-solid fa-shield-halved text-2xl text-white"></i>
-                </div>
-                <h1 class="text-2xl font-bold text-slate-800">Borum VPN</h1>
-                <p class="text-slate-500 text-sm mt-2">Panneau Web 3XUI</p>
-            </div>
-
-            <form id="loginForm" class="space-y-4">
-                <div class="form-group">
-                    <label class="block text-sm font-medium text-slate-700 mb-1">Identifiant</label>
-                    <input type="text" id="username" value="admin" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-slate-400 focus:outline-none transition-all" placeholder="admin">
-                </div>
-                <div class="form-group">
-                    <label class="block text-sm font-medium text-slate-700 mb-1">Mot de passe</label>
-                    <div class="relative">
-                        <input type="password" id="password" value="admin" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-slate-400 focus:outline-none transition-all pr-10" placeholder="••••••••">
-                        <button type="button" onclick="togglePassword('password')" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
-                            <i class="fa-solid fa-eye" id="password-eye"></i>
-                        </button>
-                    </div>
-                </div>
-                <button type="submit" class="w-full btn-gradient text-white font-semibold py-3 px-4 rounded-lg hover:shadow-lg transition-all duration-200">
-                    Se connecter
-                </button>
-            </form>
-            <div id="error" class="hidden mt-4 p-3 rounded-lg bg-red-50 text-red-600 text-sm border border-red-100"></div>
-            <div class="mt-6 pt-6 border-t border-slate-200">
-                <p class="text-sm text-slate-500 text-center">© 2026 Borum VPN - Panneau Web 3XUI</p>
-            </div>
-        </div>
+<body>
+<div class="login-card">
+  <div class="brand">
+    <div class="logo">BV</div>
+    <div><h1>Borum VPN</h1><p>Panneau d'administration Stivaros</p></div>
+  </div>
+  <div id="error" class="error"></div>
+  <form id="loginForm" autocomplete="on">
+    <div class="field">
+      <label for="username">Nom d'utilisateur</label>
+      <input id="username" name="username" autocomplete="username" required autofocus>
     </div>
-
-    <script>
-        // Toggle password visibility
-        function togglePassword(inputId) {
-            const input = document.getElementById(inputId);
-            const eye = document.getElementById(inputId + '-eye');
-            if (input.type === 'password') {
-                input.type = 'text';
-                eye.classList.remove('fa-eye');
-                eye.classList.add('fa-eye-slash');
-            } else {
-                input.type = 'password';
-                eye.classList.remove('fa-eye-slash');
-                eye.classList.add('fa-eye');
-            }
-        }
-
-        document.getElementById('loginForm').addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const username = document.getElementById('username').value;
-            const password = document.getElementById('password').value;
-            const errorEl = document.getElementById('error');
-            errorEl.style.display = 'none';
-
-            try {
-                const res = await fetch('/login', {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({username, password})
-                });
-                if (res.ok) {
-                    const data = await res.json();
-                    window.location.href = data.role === 'admin' ? '/admin' : '/reseller';
-                } else {
-                    const err = await res.json();
-                    errorEl.textContent = err.error || 'Identifiants invalides';
-                    errorEl.style.display = 'block';
-                }
-            } catch (err) {
-                errorEl.textContent = 'Erreur de connexion au serveur';
-                errorEl.style.display = 'block';
-            }
-        });
-    </script>
+    <div class="field">
+      <label for="password">Mot de passe</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required>
+      <button type="button" class="pw-toggle" id="togglePw">Afficher</button>
+    </div>
+    <button class="btn" id="submitBtn" type="submit">Se connecter</button>
+  </form>
+  <div class="note">Administrateur ou revendeur autorisé.<br>Les sessions sont sécurisées par cookie HttpOnly.</div>
+</div>
+<script>
+(function(){
+  const form=document.getElementById('loginForm'), err=document.getElementById('error'), btn=document.getElementById('submitBtn');
+  const pw=document.getElementById('password');
+  const showError=m=>{err.textContent=m;err.classList.add('show')};
+  document.getElementById('togglePw').addEventListener('click',function(){
+    const show=pw.type==='password';pw.type=show?'text':'password';this.textContent=show?'Masquer':'Afficher';
+  });
+  fetch('/api/auth/me',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(j=>{
+    if(j&&j.ok&&j.data&&j.data.user){
+      location.replace(j.data.user.role==='admin'?'/admin':'/reseller');
+    }
+  }).catch(()=>{});
+  form.addEventListener('submit',async ev=>{
+    ev.preventDefault();err.classList.remove('show');
+    const username=document.getElementById('username').value.trim(), password=pw.value;
+    if(!username||!password){showError('Veuillez saisir vos identifiants.');return}
+    btn.disabled=true;btn.textContent='Connexion…';
+    try{
+      const r=await fetch('/api/auth/login',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({username,password})});
+      const j=await r.json();
+      if(!r.ok||!j.ok) throw new Error(j.error||'Connexion impossible');
+      location.replace(j.data.redirect||'/admin');
+    }catch(e){showError(e.message||'Connexion impossible');btn.disabled=false;btn.textContent='Se connecter'}
+  });
+})();
+</script>
 </body>
 </html>
